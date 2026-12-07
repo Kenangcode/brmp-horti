@@ -38,7 +38,8 @@ RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoload
     && sed -ri 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/*.conf /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
 
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
+ENV VIEW_COMPILED_PATH=/tmp/views
 
 EXPOSE 80
 
-CMD ["apache2-foreground"]
+CMD ["sh", "-c", "mkdir -p /tmp/views && chmod 777 /tmp/views && exec apache2-foreground"]
