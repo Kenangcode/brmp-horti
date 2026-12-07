@@ -25,6 +25,8 @@ RUN apt-get update \
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
+COPY docker/aiven-ca.pem /etc/ssl/certs/aiven-ca.pem
+
 WORKDIR /var/www/html
 
 COPY . .
