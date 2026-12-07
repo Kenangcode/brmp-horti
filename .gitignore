@@ -38,3 +38,9 @@ node_modules/
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+
+.vercel
+.env
+.env.local
+.env.production
+!.env.example
