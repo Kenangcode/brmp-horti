@@ -30,7 +30,9 @@ WORKDIR /var/www/html
 COPY . .
 COPY --from=assets /app/public/build ./public/build
 
-RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-scripts \
+RUN rm -f bootstrap/cache/packages.php bootstrap/cache/services.php \
+    && composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-scripts \
+    && php artisan package:discover --ansi \
     && composer dump-autoload --optimize --no-scripts \
     && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
     && ln -sfn ../storage/app/public public/storage \
