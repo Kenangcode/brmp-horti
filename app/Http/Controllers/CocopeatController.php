@@ -1,0 +1,133 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Controllers\Concerns\ValidatesSchedule;
+use App\Models\CocopeatSetting;
+use App\Models\SensorData;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+/**
+ * Pengaturan panel kontrol irigasi Media Cocopeat.
+ */
+class CocopeatController extends Controller
+{
+    use ValidatesSchedule;
+
+    public function overview(Request $request): JsonResponse
+    {
+        $request->validate(['range' => ['sometimes', Rule::in(['1jam', '24jam'])]]);
+
+        $range = $request->input('range', '1jam');
+        $since = $range === '24jam' ? now()->subDay() : now()->subHour();
+
+        $readings = SensorData::where('type', 'cocopeat')
+            ->where('created_at', '>=', $since)
+            ->oldest()
+            ->get(['kelembapan_tanah', 'suhu_tanah', 'tds_ppm', 'pompa_aktif', 'created_at']);
+
+        // Batasi jumlah titik grafik agar tetap ringan.
+        $step = max(1, (int) ceil($readings->count() / 60));
+        $series = $readings->values()->filter(fn ($_, $i) => $i % $step === 0)->values();
+
+        $latest = SensorData::where('type', 'cocopeat')->latest()->first();
+        $setting = CocopeatSetting::current();
+
+        return response()->json([
+            'status' => 'success',
+            'setting' => [
+                'mode' => $setting->mode,
+                'is_running' => $setting->is_running,
+                'started_at' => $setting->started_at,
+                'plant_variety' => $setting->plant_variety,
+                'pump_manual_state' => $setting->pump_manual_state,
+                'plant_label' => $setting->plantLabel(),
+                'threshold_humidity' => $setting->threshold_humidity,
+                'threshold_temperature' => $setting->threshold_temperature,
+                'schedule_summary' => $setting->scheduleSummary(),
+            ],
+            'latest' => $latest,
+            'series' => [
+                'labels' => $series->map(fn ($reading) => $reading->created_at->format($range === '24jam' ? 'H:i' : 'H:i:s')),
+                'moisture' => $series->pluck('kelembapan_tanah'),
+                'temp' => $series->pluck('suhu_tanah'),
+                'tds' => $series->pluck('tds_ppm'),
+            ],
+        ]);
+    }
+
+    public function updateSettings(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'mode' => ['sometimes', Rule::in(['auto', 'manual'])],
+            'is_running' => ['sometimes', 'boolean'],
+            'pump_manual_state' => ['sometimes', Rule::in(['on', 'off'])],
+            'threshold_humidity' => ['sometimes', 'integer', 'min:0', 'max:100'],
+            'threshold_temperature' => ['sometimes', 'integer', 'min:0', 'max:100'],
+            'plant_variety' => [
+                'sometimes',
+                'string',
+                Rule::exists('plant_varieties', 'slug'),
+            ],
+            'schedule_duration_seconds' => ['sometimes', 'integer', 'min:1', 'max:300'],
+            ...$this->scheduleRules(),
+        ]);
+
+        $setting = CocopeatSetting::current();
+
+        // Pompa manual hanya dapat diubah saat alat menyala pada mode manual.
+        if (array_key_exists('pump_manual_state', $validated)) {
+            $effectiveMode = $validated['mode'] ?? $setting->mode;
+            $effectiveRunning = $validated['is_running'] ?? $setting->is_running;
+
+            if ($effectiveMode !== 'manual' || ! $effectiveRunning) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Pompa manual hanya dapat dijalankan saat alat menyala dan berada pada Mode Manual.',
+                ], 422);
+            }
+        }
+
+        // Menghentikan alat tidak mengubah mode; pompa dimatikan untuk keamanan.
+        if (($validated['is_running'] ?? null) === false) {
+            $validated['pump_manual_state'] = 'off';
+        }
+
+        // Mode otomatis selalu berarti alat sedang berjalan.
+        if (($validated['mode'] ?? null) === 'auto') {
+            $validated['is_running'] = true;
+        }
+
+        if (($validated['is_running'] ?? null) === true && ! $setting->started_at) {
+            if (empty($validated['plant_variety'])) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Pilih varietas terlebih dahulu sebelum menyalakan alat.',
+                ], 422);
+            }
+
+            $validated['started_at'] = now();
+            $validated['mode'] = $validated['mode'] ?? 'manual';
+            $validated['pump_manual_state'] = 'off';
+        }
+
+        $this->assertScheduleIsValid($validated, $setting->only([
+            'schedule_enabled',
+            'schedule_type',
+            'schedule_interval_minutes',
+            'schedule_start_time',
+            'schedule_end_time',
+            'schedule_times',
+        ]));
+
+        $setting->update($validated);
+
+        return response()->json([
+            'status' => 'success',
+            'setting' => $setting->fresh(),
+            'schedule_summary' => $setting->scheduleSummary(),
+        ]);
+    }
+}

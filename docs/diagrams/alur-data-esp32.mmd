@@ -1,0 +1,29 @@
+sequenceDiagram
+    autonumber
+    actor Admin
+    participant Web as Sistem Web Laravel
+    participant DB as Database
+    participant ESP as Perangkat ESP32
+
+    Admin->>Web: Simpan setpoint dan mode
+    Web->>DB: Simpan konfigurasi
+
+    loop Polling berkala
+        ESP->>Web: GET /api/hydroponic/config
+        Web->>DB: Baca konfigurasi
+        DB-->>Web: Mode dan setpoint
+        Web-->>ESP: Kirim konfigurasi
+        ESP->>ESP: Jalankan pompa dosing
+        ESP->>Web: POST /api/dosing/log
+        Web->>DB: Simpan log dosing
+        ESP->>Web: POST /api/sensor/store
+        Web->>DB: Simpan data sensor
+    end
+
+    Admin->>Web: Buka dashboard
+    Web->>DB: Ambil data sensor terbaru
+    DB-->>Web: Data sensor dan status
+    Web-->>Admin: Tampilkan grafik dan status
+
+    Note over Web,ESP: Setiap request perangkat menyertakan API Key
+

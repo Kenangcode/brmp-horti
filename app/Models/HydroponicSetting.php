@@ -1,0 +1,118 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class HydroponicSetting extends Model
+{
+    protected $fillable = [
+        'mode',
+        'plant_type',
+        'is_running',
+        'started_at',
+        'setpoint_ppm',
+        'hysteresis_ppm',
+        'dose_duration_seconds',
+        'schedule_enabled',
+        'schedule_type',
+        'schedule_interval_minutes',
+        'schedule_start_time',
+        'schedule_end_time',
+        'schedule_times',
+        'schedule_duration_seconds',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_running' => 'boolean',
+            'started_at' => 'datetime',
+            'schedule_enabled' => 'boolean',
+            'schedule_times' => 'array',
+            'schedule_interval_minutes' => 'integer',
+            'schedule_duration_seconds' => 'integer',
+        ];
+    }
+
+    /**
+     * Ambil satu-satunya baris pengaturan (dibuat dengan nilai default dari proposal bila belum ada).
+     */
+    public static function current(): self
+    {
+        return static::firstOrCreate([], [
+            'mode' => 'auto',
+            'plant_type' => 'pakcoy',
+            'is_running' => false,
+            'setpoint_ppm' => 1200,
+            'hysteresis_ppm' => 50,
+            'dose_duration_seconds' => 3,
+            'schedule_enabled' => false,
+            'schedule_type' => 'interval',
+            'schedule_interval_minutes' => 60,
+            'schedule_times' => [],
+            'schedule_duration_seconds' => 3,
+        ]);
+    }
+
+    /**
+     * Label tanaman yang sedang dipilih.
+     */
+    public function plantLabel(): string
+    {
+        $variety = PlantVariety::findBySlug($this->plant_type);
+
+        return $variety?->name
+            ?? ucfirst(str_replace('_', ' ', (string) $this->plant_type));
+    }
+
+    /**
+     * Ringkasan jadwal dosing AB Mix untuk ditampilkan di panel.
+     */
+    public function scheduleSummary(): string
+    {
+        if (! $this->schedule_enabled) {
+            return 'Nonaktif';
+        }
+
+        $duration = $this->schedule_duration_seconds.' dtk';
+
+        if ($this->schedule_type === 'times') {
+            $times = array_values(array_filter($this->schedule_times ?? []));
+
+            return $times === [] ? 'Belum diatur' : implode(', ', $times).' • '.$duration;
+        }
+
+        $minutes = (int) $this->schedule_interval_minutes;
+
+        if ($minutes <= 0) {
+            return 'Belum diatur';
+        }
+
+        $label = ($minutes >= 60 && $minutes % 60 === 0)
+            ? ($minutes / 60).' jam sekali'
+            : $minutes.' menit sekali';
+
+        if ($this->schedule_start_time && $this->schedule_end_time) {
+            $label = $this->schedule_start_time.'-'.$this->schedule_end_time.' • '.$label;
+        }
+
+        return $label.' • '.$duration;
+    }
+
+    /**
+     * Nilai interval untuk form (jam bila kelipatan 60 menit).
+     *
+     * @return array{value: int, unit: string}
+     */
+    public function scheduleIntervalForForm(): array
+    {
+        $minutes = (int) $this->schedule_interval_minutes;
+
+        if ($minutes >= 60 && $minutes % 60 === 0) {
+            return ['value' => (int) ($minutes / 60), 'unit' => 'hours'];
+        }
+
+        return ['value' => $minutes > 0 ? $minutes : 60, 'unit' => 'minutes'];
+    }
+}

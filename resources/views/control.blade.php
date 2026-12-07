@@ -1,0 +1,1737 @@
+<x-brmp-layout>
+    <x-slot:title>Pusat Kontrol - BRMP Hortikultura</x-slot:title>
+
+    @php
+        $autoPlants = \App\Models\PlantVariety::options();
+        $selectedPlantKey = array_key_exists($setting->plant_type, $autoPlants)
+            ? $setting->plant_type
+            : array_key_first($autoPlants);
+        $selectedPlant = $selectedPlantKey ? $autoPlants[$selectedPlantKey] : null;
+
+        $cocoPlants = $autoPlants;
+        $selectedCocoPlantKey = array_key_exists($cocopeat->plant_variety, $cocoPlants)
+            ? $cocopeat->plant_variety
+            : array_key_first($cocoPlants);
+        $selectedCocoPlant = $selectedCocoPlantKey ? $cocoPlants[$selectedCocoPlantKey] : null;
+    @endphp
+
+    <div class="mb-5">
+        <h1 class="text-2xl md:text-3xl font-bold text-brandText tracking-tight">Pusat Kontrol</h1>
+        <p class="text-brandMuted mt-1 text-sm">Kelola dosing nutrisi hidroponik dan penyiraman Media Cocopeat.</p>
+    </div>
+
+    <!-- Notifikasi feedback ditampilkan via pop up ringan (SweetAlert2) -->
+
+    <div x-data="{ tab: 'hidroponik', autoOpen: false, savingAuto: false, started: {{ $setting->started_at ? 'true' : 'false' }}, running: {{ $setting->is_running ? 'true' : 'false' }}, cocoOpen: false, savingCoco: false, cocoStarted: {{ $cocopeat->started_at ? 'true' : 'false' }}, cocoRunning: {{ $cocopeat->is_running ? 'true' : 'false' }} }"
+        @hydro-state.window="running = $event.detail.running"
+        @hydro-started.window="started = $event.detail.started"
+        @coco-state.window="cocoRunning = $event.detail.running"
+        @coco-started.window="cocoStarted = $event.detail.started">
+        <!-- Pemilih Tab -->
+        <div class="flex p-1 bg-gray-200/50 rounded-xl border border-gray-200 max-w-fit mb-4">
+            <button @click="tab = 'hidroponik'"
+                :class="tab === 'hidroponik' ? 'bg-white shadow-sm text-brandGreen font-semibold' : 'text-brandMuted hover:text-brandText'"
+                class="px-4 py-1.5 rounded-lg text-xs transition-all duration-200">
+                Hidroponik
+            </button>
+            <button @click="tab = 'cocopeat'"
+                :class="tab === 'cocopeat' ? 'bg-white shadow-sm text-brandGreen font-semibold' : 'text-brandMuted hover:text-brandText'"
+                class="px-4 py-1.5 rounded-lg text-xs transition-all duration-200">
+                Media Cocopeat
+            </button>
+        </div>
+
+        <!-- TAB: HIDROPONIK (Dosing Pump) -->
+        <div x-show="tab === 'hidroponik'" class="grid grid-cols-1 xl:grid-cols-12 gap-4 xl:gap-5 items-stretch">
+            <!-- Mode Operasi -->
+            <div class="modern-card p-5 sm:p-6 xl:col-span-7 flex flex-col">
+                <div class="flex items-start gap-3 mb-4">
+                    <div class="w-10 h-10 rounded-xl bg-green-50 text-brandGreen border border-green-100 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-seedling"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 class="font-semibold text-sm text-brandText">Mode Operasi Dosing</h3>
+                        <p class="text-[11px] text-brandMuted mt-0.5">Status utama dan kendali dosing nutrisi hidroponik.</p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div class="px-3.5 py-3 bg-brandBg rounded-xl border border-brandBorder sm:col-span-2">
+                        <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Status Aktif</p>
+                        <p id="hydro-mode-text" class="text-xs font-bold text-brandGreen mt-0.5">-</p>
+                    </div>
+                    <div class="px-3.5 py-3 bg-brandBg rounded-xl border border-brandBorder">
+                        <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Status Alat</p>
+                        <p class="flex items-center gap-1.5 text-xs font-bold mt-0.5">
+                            <span id="hydro-run-dot" class="w-2 h-2 rounded-full {{ $setting->is_running ? 'bg-green-500 animate-pulse' : 'bg-gray-400' }}"></span>
+                            <span id="hydro-run-text" class="{{ $setting->is_running ? 'text-brandGreen' : 'text-brandMuted' }}">{{ $setting->is_running ? 'Alat Sedang Jalan' : ($setting->started_at ? 'Alat Berhenti (sesi tersimpan)' : 'Alat Belum Dinyalakan') }}</span>
+                        </p>
+                    </div>
+                    <div class="px-3.5 py-3 bg-brandBg rounded-xl border border-brandBorder">
+                        <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Tanaman Aktif</p>
+                        <p id="hydro-plant-text" class="text-xs font-bold text-brandGreen mt-0.5">{{ $setting->plantLabel() }}</p>
+                    </div>
+                    <div class="px-3.5 py-3 bg-brandBg rounded-xl border border-brandBorder sm:col-span-2">
+                        <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Jadwal Dosing AB Mix</p>
+                        <p id="hydro-schedule-summary" class="text-xs font-semibold text-brandText mt-0.5">{{ $setting->scheduleSummary() }}</p>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-start gap-2 rounded-xl border border-brandBorder bg-gray-50 px-3.5 py-3 text-[11px] leading-relaxed text-brandMuted">
+                    <i class="fa-solid fa-circle-info mt-0.5 text-brandGreen"></i>
+                    <div>
+                        <p>Mode otomatis mengunci dosing manual dan parameter closed-loop. Gunakan mode manual untuk kontrol langsung.</p>
+                        <p class="mt-1.5"><strong class="text-brandText">Hentikan Alat</strong> hanya berhenti sementara tanpa panen. <strong class="text-brandText">Catat Panen</strong> mereset sesi tanam. Setelah panen, nyalakan alat dan pilih tanaman kembali.</p>
+                    </div>
+                </div>
+                <div class="mt-auto pt-4 space-y-2.5">
+                    <button id="hydro-btn-start" type="button" x-show="!running" x-cloak
+                        @click="started ? startHydroDevice() : autoOpen = true"
+                        class="w-full flex items-center justify-center gap-1.5 min-h-10 px-3 py-2 text-xs font-semibold rounded-lg bg-brandGreen text-white hover:bg-brandGreen/90 transition">
+                        <i class="fa-solid fa-power-off text-[11px]"></i>
+                        <span x-text="started ? 'Nyalakan Alat Kembali' : 'Nyalakan Alat'"></span>
+                    </button>
+                    <p x-show="!running" x-cloak class="text-[10px] text-brandMuted text-center">Nyalakan alat terlebih dahulu untuk membuka mode Otomatis/Manual.</p>
+                    <div x-show="running" x-cloak class="flex gap-2">
+                        <button id="hydro-btn-auto" type="button" @click="resumeAutoMode()">Otomatis</button>
+                        <button id="hydro-btn-manual" type="button" onclick="setHydroMode('manual')">Manual</button>
+                    </div>
+                    <button id="hydro-btn-harvest" type="button" x-show="started" x-cloak onclick="harvestHydro()"
+                        class="w-full flex items-center justify-center gap-1.5 min-h-9 px-3 py-1.5 text-xs font-semibold rounded-lg border border-amber-200 text-amber-700 bg-amber-50 hover:bg-amber-100 transition">
+                        <i class="fa-solid fa-wheat-awn text-[11px]"></i>
+                        <span x-text="running ? 'Panen & Hentikan' : 'Catat Panen'"></span>
+                    </button>
+                    <button id="hydro-btn-stop" type="button" x-show="running" x-cloak onclick="stopHydroDevice()"
+                        class="w-full flex items-center justify-center gap-1.5 min-h-9 px-3 py-1.5 text-xs font-semibold rounded-lg border border-red-200 text-brandAlert bg-red-50 hover:bg-red-100 transition">
+                        <i class="fa-solid fa-power-off text-[11px]"></i> Hentikan Alat
+                    </button>
+                </div>
+            </div>
+
+            <!-- Kolom kanan: aksi manual dan parameter -->
+            <div class="flex flex-col gap-4 xl:col-span-5">
+
+                <!-- Dosing Manual -->
+                <div id="card-hydro-dose" class="modern-card p-5 sm:p-6 flex flex-col opacity-50 transition-all duration-300">
+                    <div class="flex items-start gap-3 mb-4">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-brandGreen border border-emerald-100 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-flask"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h3 class="font-semibold text-sm text-brandText">Dosing Manual</h3>
+                            <p class="text-[11px] text-brandMuted mt-0.5">Jalankan pompa A, B, atau A+B saat mode manual.</p>
+                        </div>
+                    </div>
+                    <div class="space-y-3">
+                        <div class="grid grid-cols-3 gap-2">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="hydro-pump" value="A" checked disabled class="sr-only peer">
+                                <div class="py-2 text-center text-xs font-semibold rounded-xl border border-brandBorder bg-white text-brandMuted peer-checked:bg-brandGreen peer-checked:text-white peer-checked:border-brandGreen">Pump A</div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="hydro-pump" value="B" disabled class="sr-only peer">
+                                <div class="py-2 text-center text-xs font-semibold rounded-xl border border-brandBorder bg-white text-brandMuted peer-checked:bg-brandGreen peer-checked:text-white peer-checked:border-brandGreen">Pump B</div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="hydro-pump" value="AB" disabled class="sr-only peer">
+                                <div class="py-2 text-center text-xs font-semibold rounded-xl border border-brandBorder bg-white text-brandMuted peer-checked:bg-brandGreen peer-checked:text-white peer-checked:border-brandGreen">A + B</div>
+                            </label>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-brandMuted mb-1">Durasi pompa aktif (1-10 detik):</label>
+                            <div class="flex gap-2">
+                                <input type="number" id="hydro-dose-duration" value="3" min="1" max="10" disabled class="w-full px-3 py-1.5 bg-brandBg border border-brandBorder rounded-xl text-xs text-brandText focus:outline-none focus:border-brandGreen font-medium disabled:cursor-not-allowed">
+                                <button onclick="triggerDose()" disabled class="interactive-btn px-3.5 py-1.5 bg-brandGreen text-white text-xs font-semibold rounded-xl whitespace-nowrap disabled:cursor-not-allowed">
+                                    Jalankan
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Parameter Closed-Loop -->
+                <div id="card-hydro-params" class="modern-card p-5 sm:p-6 transition-all duration-300 {{ $setting->mode === 'auto' ? 'opacity-50' : '' }}">
+                    <div class="flex items-start gap-3 mb-4">
+                        <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-sliders"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h3 class="font-semibold text-sm text-brandText">Setting Parameter</h3>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-brandMuted mb-1">Setpoint nutrisi (PPM):</label>
+                            <input type="number" id="hydro-setpoint-input" value="{{ $setting->setpoint_ppm }}" min="100" max="3000" {{ $setting->mode === 'auto' ? 'disabled' : '' }} class="w-full px-3 py-2 bg-brandBg border border-brandBorder rounded-xl text-xs text-brandText focus:outline-none focus:border-brandGreen font-medium disabled:cursor-not-allowed">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-brandMuted mb-1">Histeresis +/- (PPM):</label>
+                            <input type="number" id="hydro-hysteresis-input" value="{{ $setting->hysteresis_ppm }}" min="10" max="500" {{ $setting->mode === 'auto' ? 'disabled' : '' }} class="w-full px-3 py-2 bg-brandBg border border-brandBorder rounded-xl text-xs text-brandText focus:outline-none focus:border-brandGreen font-medium disabled:cursor-not-allowed">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-brandMuted mb-1">Durasi dosis otomatis (detik):</label>
+                            <div class="flex gap-2">
+                                <input type="number" id="hydro-dose-auto-input" value="{{ $setting->dose_duration_seconds }}" min="1" max="10" {{ $setting->mode === 'auto' ? 'disabled' : '' }} class="w-full px-3 py-2 bg-brandBg border border-brandBorder rounded-xl text-xs text-brandText focus:outline-none focus:border-brandGreen font-medium disabled:cursor-not-allowed">
+                                <button type="button" onclick="saveHydroParams()" {{ $setting->mode === 'auto' ? 'disabled' : '' }} class="interactive-btn px-3.5 py-2 bg-brandGreen text-white text-xs font-semibold rounded-xl whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">Simpan</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Jadwal Dosing AB Mix (dapat diubah kapan saja) -->
+            @php($hydroSchInterval = $setting->scheduleIntervalForForm())
+            <div id="card-hydro-schedule" class="modern-card p-5 sm:p-6 xl:col-span-12">
+                <div class="flex items-start justify-between gap-3 mb-4">
+                    <div class="flex items-start gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-brandGreen border border-emerald-100 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-calendar-days"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-semibold text-sm text-brandText mb-1">Jadwal Dosing AB Mix</h3>
+                            <p class="text-xs text-brandMuted">Ringkasan: <span id="hydro-schedule-text" class="font-semibold text-brandText">{{ $setting->scheduleSummary() }}</span></p>
+                        </div>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input type="checkbox" id="hydrosch-schedule-enabled" class="sr-only peer"
+                            {{ $setting->schedule_enabled ? 'checked' : '' }} onchange="toggleSchedule('hydrosch')">
+                        <div class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-brandGreen"></div>
+                    </label>
+                </div>
+                <div id="hydrosch-schedule-fields" class="space-y-3 {{ $setting->schedule_enabled ? '' : 'opacity-50 pointer-events-none' }}">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div>
+                            <label for="hydrosch-schedule-type" class="block text-[10px] font-semibold text-brandMuted mb-1">Jenis jadwal</label>
+                            <select id="hydrosch-schedule-type" onchange="toggleScheduleType('hydrosch')"
+                                class="w-full px-2.5 py-2 bg-brandBg border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                                <option value="interval" {{ $setting->schedule_type === 'interval' ? 'selected' : '' }}>Interval</option>
+                                <option value="times" {{ $setting->schedule_type === 'times' ? 'selected' : '' }}>Jam tertentu</option>
+                            </select>
+                        </div>
+                        <div id="hydrosch-interval-wrap" class="sm:col-span-2 flex flex-wrap gap-2 items-end {{ $setting->schedule_type === 'interval' ? '' : 'hidden' }}">
+                            <div class="flex-1">
+                                <label for="hydrosch-schedule-interval" class="block text-[10px] font-semibold text-brandMuted mb-1">Setiap</label>
+                                <input id="hydrosch-schedule-interval" type="number" min="1" max="1440" value="{{ $hydroSchInterval['value'] }}"
+                                    class="w-full px-2.5 py-2 bg-brandBg border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                            </div>
+                            <select id="hydrosch-schedule-unit"
+                                class="px-2.5 py-2 bg-brandBg border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                                <option value="minutes" {{ $hydroSchInterval['unit'] === 'minutes' ? 'selected' : '' }}>menit sekali</option>
+                                <option value="hours" {{ $hydroSchInterval['unit'] === 'hours' ? 'selected' : '' }}>jam sekali</option>
+                            </select>
+                        <div class="w-full grid grid-cols-2 gap-2">
+    <div>
+        <label for="hydrosch-schedule-start" class="block text-[10px] font-semibold text-brandMuted mb-1">Dari jam</label>
+        <input id="hydrosch-schedule-start" type="time" value="{{ $setting->schedule_start_time }}" class="w-full px-2.5 py-2 bg-white border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+    </div>
+    <div>
+        <label for="hydrosch-schedule-end" class="block text-[10px] font-semibold text-brandMuted mb-1">Sampai jam</label>
+        <input id="hydrosch-schedule-end" type="time" value="{{ $setting->schedule_end_time }}" class="w-full px-2.5 py-2 bg-white border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+    </div>
+</div></div>
+                    </div>
+
+                    <div id="hydrosch-times-wrap" class="{{ $setting->schedule_type === 'times' ? '' : 'hidden' }}">
+                        <p class="text-[10px] font-semibold text-brandMuted mb-1">Jam dosing</p>
+                        <div id="hydrosch-times-list" class="space-y-2">
+                            @foreach(($setting->schedule_times ?? []) as $time)
+                            <div class="flex gap-2">
+                                <input type="time" value="{{ $time }}"
+                                    class="flex-1 px-2.5 py-2 bg-brandBg border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                                <button type="button" onclick="removeScheduleTime(this)"
+                                    class="px-2.5 rounded-lg border border-red-200 text-brandAlert bg-red-50 hover:bg-red-100 transition" aria-label="Hapus jam">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                            @endforeach
+                        </div>
+                        <button type="button" onclick="addScheduleTime('hydrosch-times-list')"
+                            class="mt-2 text-[11px] font-semibold text-brandGreen hover:underline">
+                            <i class="fa-solid fa-plus mr-1"></i>Tambah jam
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+                        <div>
+                            <label for="hydrosch-schedule-dose" class="block text-[10px] font-semibold text-brandMuted mb-1">Durasi pompa per jadwal (detik)</label>
+                            <input id="hydrosch-schedule-dose" type="number" min="1" max="10" value="{{ $setting->schedule_duration_seconds }}"
+                                class="w-full px-2.5 py-2 bg-brandBg border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                        </div>
+                        <div class="sm:col-span-2 sm:text-right">
+                            <button type="button" onclick="saveHydroSchedule()"
+                                class="interactive-btn px-3.5 py-2 bg-brandGreen text-white text-xs font-semibold rounded-lg whitespace-nowrap">
+                                <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Jadwal
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Modal Pengaturan Mode Otomatis -->
+        <div x-show="autoOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="auto-modal-title">
+            <div class="flex items-center justify-center min-h-screen px-4 py-6">
+                <div x-show="autoOpen" x-transition.opacity class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm" @click="autoOpen = false"></div>
+
+                <div x-show="autoOpen"
+                    x-transition:enter="transition ease-out duration-200"
+                    x-transition:enter-start="opacity-0 translate-y-3 scale-95"
+                    x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                    x-transition:leave="transition ease-in duration-150"
+                    x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                    x-transition:leave-end="opacity-0 translate-y-3 scale-95"
+                    class="relative w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden">
+
+                    <!-- Header -->
+                    <div class="flex items-start gap-3 px-5 pt-5 pb-4 border-b border-gray-100">
+                        <div class="w-10 h-10 rounded-xl bg-green-50 text-brandGreen border border-green-100 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-seedling"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h3 class="text-base font-semibold text-brandText" id="auto-modal-title">Mode Otomatis</h3>
+                            <p class="text-[11px] text-brandMuted mt-0.5">Pilih tanaman yang ditanam dan tentukan parameter nutrisinya. Alat akan menyala setelah disimpan.</p>
+                        </div>
+                        <button type="button" @click="autoOpen = false" class="ml-auto text-brandMuted hover:text-brandText p-1 rounded-lg hover:bg-gray-100 transition" aria-label="Tutup">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+
+                    <div class="px-5 py-4 space-y-4">
+                        <!-- Pilihan tanaman -->
+                        <div class="space-y-3">
+                            <div>
+                                <label for="auto-plant-select" class="block text-[10px] uppercase font-bold tracking-wider text-brandMuted mb-1.5">Varietas Tanaman</label>
+                                <select id="auto-plant-select" onchange="applyPlantPreset(this.value)"
+                                    class="w-full px-3 py-2.5 bg-white border border-brandBorder rounded-xl text-xs font-semibold text-brandText focus:outline-none focus:border-brandGreen">
+                                    @foreach($autoPlants as $key => $plant)
+                                    <option value="{{ $key }}" {{ $selectedPlantKey === $key ? 'selected' : '' }}>{{ $plant['label'] }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="flex items-start gap-3 rounded-xl border border-brandBorder bg-brandBg p-3">
+                                <div class="w-16 h-16 rounded-xl overflow-hidden bg-green-50 border border-green-100 flex items-center justify-center shrink-0">
+                                    <img id="auto-plant-image" src="{{ $selectedPlant['image_url'] ?? '' }}" alt="Gambar {{ $selectedPlant['label'] ?? 'varietas' }}"
+                                        class="w-full h-full object-cover {{ empty($selectedPlant['image_url'] ?? null) ? 'hidden' : '' }}">
+                                    <i id="auto-plant-placeholder" class="fa-solid fa-leaf text-brandGreen {{ empty($selectedPlant['image_url'] ?? null) ? '' : 'hidden' }}"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <p id="auto-plant-name" class="text-sm font-semibold text-brandText">{{ $selectedPlant['label'] ?? '-' }}</p>
+                                    <p id="auto-plant-latin" class="text-[11px] italic text-brandMuted">{{ $selectedPlant['latin'] ?? '' }}</p>
+                                    <p id="auto-plant-description" class="text-[11px] text-brandMuted mt-1 leading-relaxed">{{ $selectedPlant['description'] ?? '' }}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Parameter otomatis -->
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label for="auto-setpoint" class="block text-[11px] font-semibold text-brandMuted mb-1">Setpoint (PPM)</label>
+                                <input id="auto-setpoint" type="number" min="100" max="3000" value="{{ $setting->setpoint_ppm }}"
+                                    class="w-full px-2.5 py-2 bg-brandBg border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                            </div>
+                            <div>
+                                <label for="auto-hysteresis" class="block text-[11px] font-semibold text-brandMuted mb-1">Histeresis (&plusmn;)</label>
+                                <input id="auto-hysteresis" type="number" min="10" max="500" value="{{ $setting->hysteresis_ppm }}"
+                                    class="w-full px-2.5 py-2 bg-brandBg border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                            </div>
+                            <div>
+                                <label for="auto-duration" class="block text-[11px] font-semibold text-brandMuted mb-1">Dosis (detik)</label>
+                                <input id="auto-duration" type="number" min="1" max="10" value="{{ $setting->dose_duration_seconds }}"
+                                    class="w-full px-2.5 py-2 bg-brandBg border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                            </div>
+                        </div>
+
+                        <!-- Jadwal dosing AB Mix -->
+                        @php($autoInterval = $setting->scheduleIntervalForForm())
+                        <div class="rounded-xl border border-brandBorder bg-brandBg p-3 space-y-3">
+                            <div class="flex items-center justify-between gap-3">
+                                <div>
+                                    <p class="text-xs font-semibold text-brandText">Jadwal Dosing AB Mix</p>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                    <input type="checkbox" id="auto-schedule-enabled" class="sr-only peer"
+                                        {{ $setting->schedule_enabled ? 'checked' : '' }} onchange="toggleSchedule('auto')">
+                                    <div class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-brandGreen"></div>
+                                </label>
+                            </div>
+                            <div id="auto-schedule-fields" class="space-y-3 {{ $setting->schedule_enabled ? '' : 'opacity-50 pointer-events-none' }}">
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                    <div>
+                                        <label for="auto-schedule-type" class="block text-[10px] font-semibold text-brandMuted mb-1">Jenis jadwal</label>
+                                        <select id="auto-schedule-type" onchange="toggleScheduleType('auto')"
+                                            class="w-full px-2.5 py-2 bg-white border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                                            <option value="interval" {{ $setting->schedule_type === 'interval' ? 'selected' : '' }}>Interval</option>
+                                            <option value="times" {{ $setting->schedule_type === 'times' ? 'selected' : '' }}>Jam tertentu</option>
+                                        </select>
+                                    </div>
+                                    <div id="auto-interval-wrap" class="sm:col-span-2 flex flex-wrap gap-2 items-end {{ $setting->schedule_type === 'interval' ? '' : 'hidden' }}">
+                                        <div class="flex-1">
+                                            <label for="auto-schedule-interval" class="block text-[10px] font-semibold text-brandMuted mb-1">Setiap</label>
+                                            <input id="auto-schedule-interval" type="number" min="1" max="1440" value="{{ $autoInterval['value'] }}"
+                                                class="w-full px-2.5 py-2 bg-white border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                                        </div>
+                                        <select id="auto-schedule-unit"
+                                            class="px-2.5 py-2 bg-white border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                                            <option value="minutes" {{ $autoInterval['unit'] === 'minutes' ? 'selected' : '' }}>menit sekali</option>
+                                            <option value="hours" {{ $autoInterval['unit'] === 'hours' ? 'selected' : '' }}>jam sekali</option>
+                                        </select>
+                                    <div class="w-full grid grid-cols-2 gap-2">
+    <div>
+        <label for="auto-schedule-start" class="block text-[10px] font-semibold text-brandMuted mb-1">Dari jam</label>
+        <input id="auto-schedule-start" type="time" value="{{ $setting->schedule_start_time }}" class="w-full px-2.5 py-2 bg-white border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+    </div>
+    <div>
+        <label for="auto-schedule-end" class="block text-[10px] font-semibold text-brandMuted mb-1">Sampai jam</label>
+        <input id="auto-schedule-end" type="time" value="{{ $setting->schedule_end_time }}" class="w-full px-2.5 py-2 bg-white border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+    </div>
+</div></div>
+                                </div>
+
+                                <div id="auto-times-wrap" class="{{ $setting->schedule_type === 'times' ? '' : 'hidden' }}">
+                                    <p class="text-[10px] font-semibold text-brandMuted mb-1">Jam dosing</p>
+                                    <div id="auto-times-list" class="space-y-2">
+                                        @foreach(($setting->schedule_times ?? []) as $time)
+                                        <div class="flex gap-2">
+                                            <input type="time" value="{{ $time }}"
+                                                class="auto-time-input flex-1 px-2.5 py-2 bg-white border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                                            <button type="button" onclick="removeScheduleTime(this)"
+                                                class="px-2.5 rounded-lg border border-red-200 text-brandAlert bg-red-50 hover:bg-red-100 transition" aria-label="Hapus jam">
+                                                <i class="fa-solid fa-xmark"></i>
+                                            </button>
+                                        </div>
+                                        @endforeach
+                                    </div>
+                                    <button type="button" onclick="addScheduleTime('auto-times-list')"
+                                        class="mt-2 text-[11px] font-semibold text-brandGreen hover:underline">
+                                        <i class="fa-solid fa-plus mr-1"></i>Tambah jam
+                                    </button>
+                                </div>
+                                <div>
+                                    <label for="auto-schedule-dose" class="block text-[10px] font-semibold text-brandMuted mb-1">Durasi pompa per jadwal (detik)</label>
+                                    <input id="auto-schedule-dose" type="number" min="1" max="10" value="{{ $setting->schedule_duration_seconds }}"
+                                        class="w-full px-2.5 py-2 bg-white border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- Footer -->
+                    <div class="flex flex-row-reverse gap-2 bg-gray-50 px-5 py-3 border-t border-gray-100">
+                        <button type="button" :disabled="savingAuto"
+                            @click="savingAuto = true; saveAutoConfig().then(ok => { savingAuto = false; if (ok) autoOpen = false; })"
+                            class="inline-flex items-center justify-center min-h-10 px-4 py-2 bg-brandGreen text-white text-xs font-semibold rounded-lg hover:bg-brandGreen/90 transition disabled:opacity-60 disabled:cursor-not-allowed">
+                            <span x-show="!savingAuto && !started">Nyalakan &amp; Aktifkan</span>
+                            <span x-show="!savingAuto && started">Simpan &amp; Aktifkan</span>
+                            <span x-show="savingAuto" x-cloak><i class="fa-solid fa-circle-notch fa-spin mr-1"></i> Menyimpan...</span>
+                        </button>
+                        <button type="button" @click="autoOpen = false"
+                            class="inline-flex items-center justify-center min-h-10 px-4 py-2 bg-white border border-brandBorder text-brandMuted text-xs font-semibold rounded-lg hover:bg-gray-100 transition">
+                            Batal
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal Pengaturan Mode Otomatis Cocopeat -->
+        <div x-show="cocoOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="coco-modal-title">
+            <div class="flex items-center justify-center min-h-screen px-4 py-6">
+                <div x-show="cocoOpen" x-transition.opacity class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm" @click="cocoOpen = false"></div>
+
+                <div x-show="cocoOpen"
+                    x-transition:enter="transition ease-out duration-200"
+                    x-transition:enter-start="opacity-0 translate-y-3 scale-95"
+                    x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                    x-transition:leave="transition ease-in duration-150"
+                    x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                    x-transition:leave-end="opacity-0 translate-y-3 scale-95"
+                    class="relative w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden">
+
+                    <div class="flex items-start gap-3 px-5 pt-5 pb-4 border-b border-gray-100">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-brandGreen border border-emerald-100 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-droplet"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h3 class="text-base font-semibold text-brandText" id="coco-modal-title">Mode Otomatis — Media Cocopeat</h3>
+                            <p class="text-[11px] text-brandMuted mt-0.5">Pilih varietas, jadwal penyiraman, dan threshold kelembapan. Alat akan menyala setelah disimpan.</p>
+                        </div>
+                        <button type="button" @click="cocoOpen = false" class="ml-auto text-brandMuted hover:text-brandText p-1 rounded-lg hover:bg-gray-100 transition" aria-label="Tutup">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+
+                    <div class="px-5 py-4 space-y-4">
+
+                        <!-- Pilihan varietas cocopeat -->
+                        <div class="space-y-3">
+                            <div>
+                                <label for="coco-plant-select" class="block text-[10px] uppercase font-bold tracking-wider text-brandMuted mb-1.5">Varietas Tanaman</label>
+                                <select id="coco-plant-select" onchange="applyCocopeatPreset(this.value)"
+                                    class="w-full px-3 py-2.5 bg-white border border-brandBorder rounded-xl text-xs font-semibold text-brandText focus:outline-none focus:border-brandGreen">
+                                    @forelse($cocoPlants as $key => $plant)
+                                    <option value="{{ $key }}" {{ $selectedCocoPlantKey === $key ? 'selected' : '' }}>{{ $plant['label'] }}</option>
+                                    @empty
+                                    <option value="">Belum ada varietas Media Cocopeat</option>
+                                    @endforelse
+                                </select>
+                            </div>
+                            <div class="flex items-start gap-3 rounded-xl border border-brandBorder bg-brandBg p-3">
+                                <div class="w-16 h-16 rounded-xl overflow-hidden bg-emerald-50 border border-emerald-100 flex items-center justify-center shrink-0">
+                                    <img id="coco-plant-image" src="{{ $selectedCocoPlant['image_url'] ?? '' }}" alt="Gambar {{ $selectedCocoPlant['label'] ?? 'varietas' }}"
+                                        class="w-full h-full object-cover {{ empty($selectedCocoPlant['image_url'] ?? null) ? 'hidden' : '' }}">
+                                    <i id="coco-plant-placeholder" class="fa-solid fa-wheat-awn text-brandGreen {{ empty($selectedCocoPlant['image_url'] ?? null) ? '' : 'hidden' }}"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <p id="coco-plant-name" class="text-sm font-semibold text-brandText">{{ $selectedCocoPlant['label'] ?? '-' }}</p>
+                                    <p id="coco-plant-latin" class="text-[11px] italic text-brandMuted">{{ $selectedCocoPlant['latin'] ?? '' }}</p>
+                                    <p id="coco-plant-description" class="text-[11px] text-brandMuted mt-1 leading-relaxed">{{ $selectedCocoPlant['description'] ?? '' }}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Jadwal penyiraman -->
+                        @php($cocoPopInterval = $cocopeat->scheduleIntervalForForm())
+                        <div class="rounded-xl border border-brandBorder bg-brandBg p-3 space-y-3">
+                            <div class="flex items-center justify-between gap-3">
+                                <div>
+                                    <p class="text-xs font-semibold text-brandText">Jadwal Penyiraman</p>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                    <input type="checkbox" id="cocopop-schedule-enabled" class="sr-only peer"
+                                        {{ $cocopeat->schedule_enabled ? 'checked' : '' }} onchange="toggleSchedule('cocopop')">
+                                    <div class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-brandGreen"></div>
+                                </label>
+                            </div>
+                            <div id="cocopop-schedule-fields" class="space-y-3 {{ $cocopeat->schedule_enabled ? '' : 'opacity-50 pointer-events-none' }}">
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                    <div>
+                                        <label for="cocopop-schedule-type" class="block text-[10px] font-semibold text-brandMuted mb-1">Jenis jadwal</label>
+                                        <select id="cocopop-schedule-type" onchange="toggleScheduleType('cocopop')"
+                                            class="w-full px-2.5 py-2 bg-white border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                                            <option value="interval" {{ $cocopeat->schedule_type === 'interval' ? 'selected' : '' }}>Interval</option>
+                                            <option value="times" {{ $cocopeat->schedule_type === 'times' ? 'selected' : '' }}>Jam tertentu</option>
+                                        </select>
+                                    </div>
+                                    <div id="cocopop-interval-wrap" class="sm:col-span-2 flex flex-wrap gap-2 items-end {{ $cocopeat->schedule_type === 'interval' ? '' : 'hidden' }}">
+                                        <div class="flex-1">
+                                            <label for="cocopop-schedule-interval" class="block text-[10px] font-semibold text-brandMuted mb-1">Setiap</label>
+                                            <input id="cocopop-schedule-interval" type="number" min="1" max="1440" value="{{ $cocoPopInterval['value'] }}"
+                                                class="w-full px-2.5 py-2 bg-white border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                                        </div>
+                                        <select id="cocopop-schedule-unit"
+                                            class="px-2.5 py-2 bg-white border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                                            <option value="minutes" {{ $cocoPopInterval['unit'] === 'minutes' ? 'selected' : '' }}>menit sekali</option>
+                                            <option value="hours" {{ $cocoPopInterval['unit'] === 'hours' ? 'selected' : '' }}>jam sekali</option>
+                                        </select>
+                                    <div class="w-full grid grid-cols-2 gap-2">
+    <div>
+        <label for="cocopop-schedule-start" class="block text-[10px] font-semibold text-brandMuted mb-1">Dari jam</label>
+        <input id="cocopop-schedule-start" type="time" value="{{ $cocopeat->schedule_start_time }}" class="w-full px-2.5 py-2 bg-white border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+    </div>
+    <div>
+        <label for="cocopop-schedule-end" class="block text-[10px] font-semibold text-brandMuted mb-1">Sampai jam</label>
+        <input id="cocopop-schedule-end" type="time" value="{{ $cocopeat->schedule_end_time }}" class="w-full px-2.5 py-2 bg-white border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+    </div>
+</div></div>
+                                </div>
+
+                                <div id="cocopop-times-wrap" class="{{ $cocopeat->schedule_type === 'times' ? '' : 'hidden' }}">
+                                    <p class="text-[10px] font-semibold text-brandMuted mb-1">Jam penyiraman</p>
+                                    <div id="cocopop-times-list" class="space-y-2">
+                                        @foreach(($cocopeat->schedule_times ?? []) as $time)
+                                        <div class="flex gap-2">
+                                            <input type="time" value="{{ $time }}"
+                                                class="flex-1 px-2.5 py-2 bg-white border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                                            <button type="button" onclick="removeScheduleTime(this)"
+                                                class="px-2.5 rounded-lg border border-red-200 text-brandAlert bg-red-50 hover:bg-red-100 transition" aria-label="Hapus jam">
+                                                <i class="fa-solid fa-xmark"></i>
+                                            </button>
+                                        </div>
+                                        @endforeach
+                                    </div>
+                                    <button type="button" onclick="addScheduleTime('cocopop-times-list')"
+                                        class="mt-2 text-[11px] font-semibold text-brandGreen hover:underline">
+                                        <i class="fa-solid fa-plus mr-1"></i>Tambah jam
+                                    </button>
+                                </div>
+                                <div>
+                                    <label for="cocopop-schedule-dose" class="block text-[10px] font-semibold text-brandMuted mb-1">Durasi pompa per jadwal (detik)</label>
+                                    <input id="cocopop-schedule-dose" type="number" min="1" max="300" value="{{ $cocopeat->schedule_duration_seconds }}"
+                                        class="w-full px-2.5 py-2 bg-white border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Threshold otomatis -->
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label for="cocopop-threshold-hum" class="block text-[10px] font-semibold text-brandMuted mb-1">Kelembapan minimum (%)</label>
+                                <input id="cocopop-threshold-hum" type="number" min="0" max="100" value="{{ $cocopeat->threshold_humidity }}"
+                                    class="w-full px-2.5 py-2 bg-brandBg border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                            </div>
+                            <div>
+                                <label for="cocopop-threshold-temp" class="block text-[10px] font-semibold text-brandMuted mb-1">Suhu maksimum (Â°C)</label>
+                                <input id="cocopop-threshold-temp" type="number" min="0" max="100" value="{{ $cocopeat->threshold_temperature }}"
+                                    class="w-full px-2.5 py-2 bg-brandBg border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <div class="flex flex-row-reverse gap-2 bg-gray-50 px-5 py-3 border-t border-gray-100">
+                        <button type="button" :disabled="savingCoco"
+                            @click="savingCoco = true; saveCocopeatAutoConfig().then(ok => { savingCoco = false; if (ok) cocoOpen = false; })"
+                            class="inline-flex items-center justify-center min-h-10 px-4 py-2 bg-brandGreen text-white text-xs font-semibold rounded-lg hover:bg-brandGreen/90 transition disabled:opacity-60 disabled:cursor-not-allowed">
+                            <span x-show="!savingCoco && !cocoStarted">Nyalakan &amp; Aktifkan</span>
+                            <span x-show="!savingCoco && cocoStarted">Simpan &amp; Aktifkan</span>
+                            <span x-show="savingCoco" x-cloak><i class="fa-solid fa-circle-notch fa-spin mr-1"></i> Menyimpan...</span>
+                        </button>
+                        <button type="button" @click="cocoOpen = false"
+                            class="inline-flex items-center justify-center min-h-10 px-4 py-2 bg-white border border-brandBorder text-brandMuted text-xs font-semibold rounded-lg hover:bg-gray-100 transition">
+                            Batal
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB: COCOPEAT (kontrol irigasi) -->
+        <div x-show="tab === 'cocopeat'" x-cloak class="grid grid-cols-1 xl:grid-cols-12 gap-4 xl:gap-5 items-stretch">
+
+            <!-- Mode Operasi -->
+            <div class="modern-card p-5 sm:p-6 xl:col-span-7 flex flex-col">
+                <div class="flex items-start gap-3 mb-4">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-50 text-brandGreen border border-emerald-100 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-droplet"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 class="font-semibold text-sm text-brandText">Mode Operasi</h3>
+                        <p class="text-[11px] text-brandMuted mt-0.5">Status utama dan kendali penyiraman Media Cocopeat.</p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div class="px-3.5 py-3 bg-brandBg rounded-xl border border-brandBorder sm:col-span-2">
+                        <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Mode Aktif</p>
+                        <p id="coco-mode-text" class="text-xs font-bold text-brandGreen mt-0.5">{{ $cocopeat->mode === 'manual' ? 'Manual (Web Override)' : 'Otomatis (Jadwal & Threshold)' }}</p>
+                    </div>
+                    <div class="px-3.5 py-3 bg-brandBg rounded-xl border border-brandBorder">
+                        <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Status Alat</p>
+                        <p class="flex items-center gap-1.5 text-xs font-bold mt-0.5">
+                            <span id="coco-run-dot" class="w-2 h-2 rounded-full {{ $cocopeat->is_running ? 'bg-green-500 animate-pulse' : 'bg-gray-400' }}"></span>
+                            <span id="coco-run-text" class="{{ $cocopeat->is_running ? 'text-brandGreen' : 'text-brandMuted' }}">{{ $cocopeat->is_running ? 'Alat Sedang Jalan' : ($cocopeat->started_at ? 'Alat Berhenti (sesi tersimpan)' : 'Alat Belum Dinyalakan') }}</span>
+                        </p>
+                    </div>
+                    <div class="px-3.5 py-3 bg-brandBg rounded-xl border border-brandBorder">
+                        <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Status Perintah Pompa</p>
+                        <p id="coco-pump-text" class="text-xs font-bold mt-0.5 {{ $cocopeat->pump_manual_state === 'on' ? 'text-brandGreen' : 'text-brandMuted' }}">{{ $cocopeat->pump_manual_state === 'on' ? 'Pompa ON (manual)' : 'Pompa OFF (standby)' }}</p>
+                    </div>
+                    <div class="px-3.5 py-3 bg-brandBg rounded-xl border border-brandBorder sm:col-span-2">
+                        <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Varietas Tanaman</p>
+                        <p id="coco-plant-text" class="text-xs font-bold text-brandGreen mt-0.5">{{ $cocopeat->plantLabel() }}</p>
+                    </div>
+                    <div class="px-3.5 py-3 bg-brandBg rounded-xl border border-brandBorder sm:col-span-2">
+                        <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Jadwal Penyiraman</p>
+                        <p id="coco-schedule-summary" class="text-xs font-semibold text-brandText mt-0.5">{{ $cocopeat->scheduleSummary() }}</p>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-start gap-2 rounded-xl border border-brandBorder bg-gray-50 px-3.5 py-3 text-[11px] leading-relaxed text-brandMuted">
+                    <i class="fa-solid fa-circle-info mt-0.5 text-brandGreen"></i>
+                    <div>
+                        <p>Mode otomatis mengunci pompa manual dan threshold. Jadwal penyiraman tetap dapat diubah saat alat berjalan.</p>
+                        <p class="mt-1.5"><strong class="text-brandText">Hentikan Alat</strong> hanya berhenti sementara tanpa panen. <strong class="text-brandText">Catat Panen</strong> mereset sesi tanam. Setelah panen, nyalakan alat dan pilih tanaman kembali.</p>
+                    </div>
+                </div>
+                <div class="mt-auto pt-4 space-y-2.5">
+                    <button id="coco-btn-start" type="button" x-show="!cocoRunning" x-cloak
+                        @click="cocoStarted ? startCocopeatDevice() : cocoOpen = true"
+                        class="w-full flex items-center justify-center gap-1.5 min-h-10 px-3 py-2 text-xs font-semibold rounded-lg bg-brandGreen text-white hover:bg-brandGreen/90 transition">
+                        <i class="fa-solid fa-power-off text-[11px]"></i>
+                        <span x-text="cocoStarted ? 'Nyalakan Alat Kembali' : 'Nyalakan Alat'"></span>
+                    </button>
+                    <p x-show="!cocoRunning" x-cloak class="text-[10px] text-brandMuted text-center">Nyalakan alat terlebih dahulu untuk membuka mode Otomatis/Manual.</p>
+                    <div x-show="cocoRunning" x-cloak class="flex gap-2">
+                        <button id="coco-btn-auto" type="button" @click="resumeCocopeatAuto()">Otomatis</button>
+                        <button id="coco-btn-manual" type="button" onclick="setCocopeatMode('manual')">Manual</button>
+                    </div>
+                    <button id="coco-btn-harvest" type="button" x-show="cocoStarted" x-cloak onclick="harvestCocopeat()"
+                        class="w-full flex items-center justify-center gap-1.5 min-h-9 px-3 py-1.5 text-xs font-semibold rounded-lg border border-amber-200 text-amber-700 bg-amber-50 hover:bg-amber-100 transition">
+                        <i class="fa-solid fa-wheat-awn text-[11px]"></i>
+                        <span x-text="cocoRunning ? 'Panen & Hentikan' : 'Catat Panen'"></span>
+                    </button>
+                    <button id="coco-btn-stop" type="button" x-show="cocoRunning" x-cloak onclick="stopCocopeatDevice()"
+                        class="w-full flex items-center justify-center gap-1.5 min-h-9 px-3 py-1.5 text-xs font-semibold rounded-lg border border-red-200 text-brandAlert bg-red-50 hover:bg-red-100 transition">
+                        <i class="fa-solid fa-power-off text-[11px]"></i> Hentikan Alat
+                    </button>
+                </div>
+            </div>
+
+            <!-- Kolom kanan: aksi manual dan threshold -->
+            <div class="flex flex-col gap-4 xl:col-span-5">
+
+
+                <!-- Eksekusi Pompa Manual -->
+                <div id="card-coco-pump" class="modern-card p-5 sm:p-6 flex flex-col opacity-50 transition-all duration-300">
+                    <div class="flex items-start gap-3 mb-4">
+                        <div class="w-10 h-10 rounded-xl bg-green-50 text-brandGreen border border-green-100 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-hand-pointer"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h3 class="font-semibold text-sm text-brandText">Eksekusi Pompa Manual</h3>
+                            <p class="text-[11px] text-brandMuted mt-0.5">Nyalakan atau matikan pompa secara langsung.</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button type="button" onclick="setCocopeatPump('on')" class="interactive-btn py-2.5 bg-brandGreen text-white font-semibold text-xs rounded-xl shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+                            Nyalakan
+                        </button>
+                        <button type="button" onclick="setCocopeatPump('off')" class="interactive-btn py-2.5 bg-brandAlert text-white font-semibold text-xs rounded-xl shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+                            Matikan
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-brandMuted mt-3">Aktif saat mode manual. Tombol dinonaktifkan pada mode otomatis.</p>
+                </div>
+
+                <!-- Parameter Otomatis (Threshold) -->
+                <div id="card-coco-threshold" class="modern-card p-5 sm:p-6 transition-all duration-300 {{ $cocopeat->mode === 'auto' ? 'opacity-50' : '' }}">
+                    <div class="flex items-start gap-3 mb-4">
+                        <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-sliders"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h3 class="font-semibold text-sm text-brandText">Parameter Otomatis (Threshold)</h3>
+                            <p class="text-[11px] text-brandMuted mt-0.5">Batas kelembapan dan suhu untuk penyiraman otomatis.</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 gap-3">
+                        <div>
+                            <label for="coco-threshold-hum" class="block text-xs font-semibold text-brandMuted mb-1">Nyalakan pompa jika kelembapan di bawah (%)</label>
+                            <input id="coco-threshold-hum" type="number" min="0" max="100" value="{{ $cocopeat->threshold_humidity }}"
+                                class="w-full px-3 py-2 bg-brandBg border border-brandBorder rounded-xl text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                        </div>
+                        <div>
+                            <label for="coco-threshold-temp" class="block text-xs font-semibold text-brandMuted mb-1">Peringatan jika suhu di atas (&deg;C)</label>
+                            <input id="coco-threshold-temp" type="number" min="0" max="100" value="{{ $cocopeat->threshold_temperature }}"
+                                class="w-full px-3 py-2 bg-brandBg border border-brandBorder rounded-xl text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                        </div>
+                        <button type="button" onclick="saveCocopeatThreshold()"
+                            class="interactive-btn w-full px-3.5 py-2 bg-brandGreen text-white text-xs font-semibold rounded-xl whitespace-nowrap">
+                            <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Threshold
+                        </button>
+                    </div>
+                </div>
+            </div> <!-- Akhir kolom kanan -->
+
+            <!-- Jadwal Penyiraman Otomatis -->
+            @php($cocoInterval = $cocopeat->scheduleIntervalForForm())
+            <div id="card-coco-schedule" class="modern-card p-5 sm:p-6 xl:col-span-12">
+                <div class="flex items-start justify-between gap-3 mb-4">
+                    <div class="flex items-start gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-brandGreen border border-emerald-100 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-calendar-days"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-semibold text-sm text-brandText mb-1">Jadwal Penyiraman Otomatis</h3>
+                            <p class="text-xs text-brandMuted">Ringkasan: <span id="coco-schedule-text" class="font-semibold text-brandText">{{ $cocopeat->scheduleSummary() }}</span></p>
+                        </div>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                            <input type="checkbox" id="coco-schedule-enabled" class="sr-only peer"
+                                {{ $cocopeat->schedule_enabled ? 'checked' : '' }} onchange="toggleSchedule('coco')">
+                            <div class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-brandGreen"></div>
+                        </label>
+                    </div>
+                    <div id="coco-schedule-fields" class="space-y-3 {{ $cocopeat->schedule_enabled ? '' : 'opacity-50 pointer-events-none' }}">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <div>
+                                <label for="coco-schedule-type" class="block text-[10px] font-semibold text-brandMuted mb-1">Jenis jadwal</label>
+                                <select id="coco-schedule-type" onchange="toggleScheduleType('coco')"
+                                    class="w-full px-2.5 py-2 bg-brandBg border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                                    <option value="interval" {{ $cocopeat->schedule_type === 'interval' ? 'selected' : '' }}>Interval</option>
+                                    <option value="times" {{ $cocopeat->schedule_type === 'times' ? 'selected' : '' }}>Jam tertentu</option>
+                                </select>
+                            </div>
+                            <div id="coco-interval-wrap" class="sm:col-span-2 flex flex-wrap gap-2 items-end {{ $cocopeat->schedule_type === 'interval' ? '' : 'hidden' }}">
+                                <div class="flex-1">
+                                    <label for="coco-schedule-interval" class="block text-[10px] font-semibold text-brandMuted mb-1">Setiap</label>
+                                    <input id="coco-schedule-interval" type="number" min="1" max="1440" value="{{ $cocoInterval['value'] }}"
+                                        class="w-full px-2.5 py-2 bg-brandBg border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                                </div>
+                                <select id="coco-schedule-unit"
+                                    class="px-2.5 py-2 bg-brandBg border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                                    <option value="minutes" {{ $cocoInterval['unit'] === 'minutes' ? 'selected' : '' }}>menit sekali</option>
+                                    <option value="hours" {{ $cocoInterval['unit'] === 'hours' ? 'selected' : '' }}>jam sekali</option>
+                                </select>
+                            <div class="w-full grid grid-cols-2 gap-2">
+    <div>
+        <label for="coco-schedule-start" class="block text-[10px] font-semibold text-brandMuted mb-1">Dari jam</label>
+        <input id="coco-schedule-start" type="time" value="{{ $cocopeat->schedule_start_time }}" class="w-full px-2.5 py-2 bg-white border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+    </div>
+    <div>
+        <label for="coco-schedule-end" class="block text-[10px] font-semibold text-brandMuted mb-1">Sampai jam</label>
+        <input id="coco-schedule-end" type="time" value="{{ $cocopeat->schedule_end_time }}" class="w-full px-2.5 py-2 bg-white border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+    </div>
+</div></div>
+                        </div>
+
+                        <div id="coco-times-wrap" class="{{ $cocopeat->schedule_type === 'times' ? '' : 'hidden' }}">
+                            <p class="text-[10px] font-semibold text-brandMuted mb-1">Jam penyiraman</p>
+                            <div id="coco-times-list" class="space-y-2">
+                                @foreach(($cocopeat->schedule_times ?? []) as $time)
+                                <div class="flex gap-2">
+                                    <input type="time" value="{{ $time }}"
+                                        class="coco-time-input flex-1 px-2.5 py-2 bg-brandBg border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                                    <button type="button" onclick="removeScheduleTime(this)"
+                                        class="px-2.5 rounded-lg border border-red-200 text-brandAlert bg-red-50 hover:bg-red-100 transition" aria-label="Hapus jam">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </div>
+                                @endforeach
+                            </div>
+                            <button type="button" onclick="addScheduleTime('coco-times-list')"
+                                class="mt-2 text-[11px] font-semibold text-brandGreen hover:underline">
+                                <i class="fa-solid fa-plus mr-1"></i>Tambah jam
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+                            <div>
+                                <label for="coco-schedule-dose" class="block text-[10px] font-semibold text-brandMuted mb-1">Durasi pompa per jadwal (detik)</label>
+                                <input id="coco-schedule-dose" type="number" min="1" max="300" value="{{ $cocopeat->schedule_duration_seconds }}"
+                                    class="w-full px-2.5 py-2 bg-brandBg border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen">
+                            </div>
+                            <div class="sm:col-span-2 sm:text-right">
+                                <button type="button" onclick="saveCocopeatSchedule()"
+                                    class="interactive-btn px-3.5 py-2 bg-brandGreen text-white text-xs font-semibold rounded-lg whitespace-nowrap">
+                                    <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Jadwal
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+        </div> <!-- Akhir TAB: COCOPEAT -->
+    </div> <!-- Akhir wrapper tab -->
+
+    <x-slot:scripts>
+        <script>
+            // ===== Kontrol Hidroponik (Dosing Pump) =====
+            const HYDRO = {
+                settingsUrl: "{{ route('hydroponic.settings') }}",
+                doseUrl: "{{ route('hydroponic.dose') }}",
+                harvestUrl: "{{ route('plant-log.harvest') }}",
+                mode: "{{ $setting->mode }}",
+                plant: "{{ $setting->plant_type }}",
+                running: {{ $setting->is_running ? 'true' : 'false' }},
+                started: {{ $setting->started_at ? 'true' : 'false' }},
+                plants: @json($autoPlants),
+            };
+
+            async function hydroPost(url, payload) {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': "{{ csrf_token() }}",
+                    },
+                    body: JSON.stringify(payload),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    const firstError = data.errors ? Object.values(data.errors)[0][0] : null;
+                    throw new Error(firstError || data.message || 'Permintaan gagal.');
+                }
+                return data;
+            }
+
+            function renderHydroMode() {
+                const manual = HYDRO.mode === 'manual';
+                document.getElementById('hydro-mode-text').innerText = manual ? 'Manual (Web Override)' : 'Otomatis (Closed-Loop)';
+                document.getElementById('hydro-btn-auto').className = `flex-1 py-1.5 text-xs font-semibold rounded-lg border transition ${manual ? 'bg-white text-brandMuted border-brandBorder' : 'bg-brandGreen text-white border-brandGreen'}`;
+                document.getElementById('hydro-btn-manual').className = `flex-1 py-1.5 text-xs font-semibold rounded-lg border transition ${manual ? 'bg-brandGreen text-white border-brandGreen' : 'bg-white text-brandMuted border-brandBorder'}`;
+
+                // Status operasi alat: jalan / berhenti.
+                document.getElementById('hydro-run-text').innerText = HYDRO.running
+                    ? 'Alat Sedang Jalan'
+                    : (HYDRO.started ? 'Alat Berhenti (sesi tersimpan)' : 'Alat Belum Dinyalakan');
+                document.getElementById('hydro-run-text').className = HYDRO.running ? 'text-brandGreen' : 'text-brandMuted';
+                document.getElementById('hydro-run-dot').className = `w-2 h-2 rounded-full ${HYDRO.running ? 'bg-green-500 animate-pulse' : 'bg-gray-400'}`;
+
+                // Sinkronkan state Alpine agar tombol popup & Hentikan Alat mengikuti status terbaru.
+                window.dispatchEvent(new CustomEvent('hydro-state', { detail: { running: HYDRO.running } }));
+                window.dispatchEvent(new CustomEvent('hydro-started', { detail: { started: HYDRO.started } }));
+
+                // Dosing manual hanya bisa dipakai pada mode manual dan saat alat menyala.
+                const doseCard = document.getElementById('card-hydro-dose');
+                doseCard.classList.toggle('opacity-50', !manual || !HYDRO.running);
+                doseCard.querySelectorAll('input, button').forEach(el => el.disabled = !manual || !HYDRO.running);
+
+                // Parameter closed-loop dikunci saat mode otomatis (diatur lewat pop up).
+                const paramsCard = document.getElementById('card-hydro-params');
+                paramsCard.classList.toggle('opacity-50', !manual || !HYDRO.running);
+                paramsCard.querySelectorAll('input, button').forEach(el => el.disabled = !manual || !HYDRO.running);
+
+                const plantLabel = HYDRO.plants[HYDRO.plant]?.label ?? 'Pakcoy';
+                document.getElementById('hydro-plant-text').innerText = plantLabel;
+            }
+
+            async function setHydroMode(mode) {
+                try {
+                    const data = await hydroPost(HYDRO.settingsUrl, { mode });
+                    HYDRO.mode = data.setting.mode;
+                    HYDRO.running = data.setting.is_running;
+                    renderHydroMode();
+
+                    if (mode === 'manual') {
+                        showToast('Mode Manual aktif. Dosing manual dapat digunakan.', 'success');
+                    } else {
+                        showToast('Mode Otomatis aktif. Dosing diatur otomatis oleh ESP32.', 'info');
+                    }
+                } catch (e) {
+                    showToast(e.message, 'info');
+                }
+            }
+
+            /**
+             * Hentikan alat. Alat tidak dianggap panen; pengaturan terakhir tetap tersimpan
+             * dan akan dilanjutkan saat tombol Nyalakan Alat ditekan kembali.
+             */
+            async function stopHydroDevice() {
+                const result = await Swal.fire({
+                    title: 'Hentikan Alat?',
+                    text: 'Alat berhenti tanpa panen. Pengaturan dan tanaman tetap tersimpan.',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#DC2626',
+                    cancelButtonColor: '#6B7280',
+                    confirmButtonText: 'Ya, Hentikan',
+                    cancelButtonText: 'Batal',
+                    reverseButtons: true,
+                    customClass: { popup: 'rounded-2xl' }
+                });
+
+                if (!result.isConfirmed) return;
+
+                try {
+                    const data = await hydroPost(HYDRO.settingsUrl, { is_running: false });
+                    HYDRO.mode = data.setting.mode;
+                    HYDRO.running = data.setting.is_running;
+                    HYDRO.started = data.setting.started_at !== null;
+                    renderHydroMode();
+                    showToast('Alat berhenti. Sesi tanam tetap tersimpan.', 'success');
+                } catch (e) {
+                    showToast(e.message, 'info');
+                }
+            }
+
+            /**
+             * Nyalakan alat. Bila sesi tanam sudah ada, pengaturan terakhir langsung dilanjutkan.
+             * Bila belum ada sesi (pertama kali atau setelah panen), tanaman wajib dipilih.
+             */
+            async function startHydroDevice(plant = null) {
+                const isNewSession = !HYDRO.started;
+                const selectedPlant = plant;
+
+                if (isNewSession && !selectedPlant) {
+                    showToast('Pilih tanaman terlebih dahulu sebelum menyalakan alat.', 'info');
+                    return false;
+                }
+
+                try {
+                    const payload = { is_running: true };
+                    if (isNewSession) {
+                        payload.plant_type = selectedPlant;
+                    }
+
+                    const data = await hydroPost(HYDRO.settingsUrl, payload);
+                    HYDRO.mode = data.setting.mode;
+                    HYDRO.plant = data.setting.plant_type;
+                    HYDRO.running = data.setting.is_running;
+                    HYDRO.started = data.setting.started_at !== null;
+
+                    document.getElementById('hydro-setpoint-input').value = data.setting.setpoint_ppm;
+                    document.getElementById('hydro-hysteresis-input').value = data.setting.hysteresis_ppm;
+                    document.getElementById('hydro-dose-auto-input').value = data.setting.dose_duration_seconds;
+                    syncHydroForms(data.setting, data.schedule_summary);
+                    if (isNewSession) {
+                        applyPlantPreset(HYDRO.plant);
+                    }
+                    renderHydroMode();
+
+                    const label = HYDRO.plants[HYDRO.plant]?.label ?? data.plant_label ?? 'tanaman';
+                    showToast(isNewSession
+                        ? `Alat menyala untuk ${label}. Pilih mode Otomatis atau Manual untuk melanjutkan.`
+                        : `Alat menyala kembali untuk ${label}. Mode ${HYDRO.mode === 'auto' ? 'Otomatis' : 'Manual'} dilanjutkan.`, 'success');
+                    return true;
+                } catch (e) {
+                    showToast(e.message, 'info');
+                    return false;
+                }
+            }
+
+            /**
+             * Isi otomatis parameter pada pop up sesuai preset tanaman yang dipilih.
+             */
+            async function resumeAutoMode() {
+                try {
+                    const data = await hydroPost(HYDRO.settingsUrl, { mode: 'auto' });
+                    HYDRO.mode = data.setting.mode;
+                    HYDRO.running = data.setting.is_running;
+                    syncHydroForms(data.setting, data.schedule_summary);
+                    renderHydroMode();
+                    showToast('Mode Otomatis aktif. Jadwal dan parameter tersimpan digunakan.', 'success');
+                } catch (e) {
+                    showToast(e.message, 'info');
+                }
+            }
+
+            function renderHydroPlantPreview(plantKey) {
+                const preset = HYDRO.plants[plantKey];
+                if (!preset) return;
+
+                document.getElementById('auto-plant-name').innerText = preset.label;
+                document.getElementById('auto-plant-latin').innerText = preset.latin || '';
+                document.getElementById('auto-plant-description').innerText = preset.description || '';
+
+                const image = document.getElementById('auto-plant-image');
+                const placeholder = document.getElementById('auto-plant-placeholder');
+                if (preset.image_url) {
+                    image.src = preset.image_url;
+                    image.classList.remove('hidden');
+                    placeholder.classList.add('hidden');
+                } else {
+                    image.removeAttribute('src');
+                    image.classList.add('hidden');
+                    placeholder.classList.remove('hidden');
+                }
+            }
+
+            function applyPlantPreset(plantKey) {
+                const preset = HYDRO.plants[plantKey];
+                if (!preset) return;
+
+                const select = document.getElementById('auto-plant-select');
+                if (select && select.value !== plantKey) {
+                    select.value = plantKey;
+                }
+
+                document.getElementById('auto-setpoint').value = preset.setpoint_ppm;
+                document.getElementById('auto-hysteresis').value = preset.hysteresis_ppm;
+                document.getElementById('auto-duration').value = preset.dose_duration_seconds;
+
+                document.getElementById('auto-plant-name').innerText = preset.label;
+                document.getElementById('auto-plant-latin').innerText = preset.latin || '';
+                document.getElementById('auto-plant-description').innerText = preset.description || '';
+
+                const image = document.getElementById('auto-plant-image');
+                const placeholder = document.getElementById('auto-plant-placeholder');
+                if (preset.image_url) {
+                    image.src = preset.image_url;
+                    image.classList.remove('hidden');
+                    placeholder.classList.add('hidden');
+                } else {
+                    image.removeAttribute('src');
+                    image.classList.add('hidden');
+                    placeholder.classList.remove('hidden');
+                }
+            }
+
+            /**
+             * Simpan tanaman + parameter lalu aktifkan mode otomatis.
+             * Mengembalikan Promise<boolean> agar Alpine bisa menutup pop up saat berhasil.
+             */
+            async function saveAutoConfig() {
+                if (HYDRO.started && !HYDRO.running) {
+                    showToast('Tekan Nyalakan Alat Kembali terlebih dahulu untuk melanjutkan sesi tanam.', 'info');
+                    return false;
+                }
+
+                const isStarting = !HYDRO.started;
+                const plant = document.getElementById('auto-plant-select')?.value;
+                const setpoint = parseInt(document.getElementById('auto-setpoint').value, 10);
+                const hysteresis = parseInt(document.getElementById('auto-hysteresis').value, 10);
+                const duration = parseInt(document.getElementById('auto-duration').value, 10);
+
+                if (!plant || [setpoint, hysteresis, duration].some(value => !Number.isFinite(value))) {
+                    showToast('Lengkapi tanaman dan seluruh parameter otomatis terlebih dahulu.', 'info');
+                    return false;
+                }
+
+                try {
+                    const data = await hydroPost(HYDRO.settingsUrl, {
+                        mode: 'auto',
+                        plant_type: plant,
+                        is_running: true,
+                        setpoint_ppm: setpoint,
+                        hysteresis_ppm: hysteresis,
+                        dose_duration_seconds: duration,
+                        ...collectSchedule('auto'),
+                    });
+
+                    HYDRO.mode = data.setting.mode;
+                    HYDRO.plant = data.setting.plant_type;
+                    HYDRO.running = data.setting.is_running;
+                    HYDRO.started = data.setting.started_at !== null;
+
+                    document.getElementById('hydro-setpoint-input').value = data.setting.setpoint_ppm;
+                    document.getElementById('hydro-hysteresis-input').value = data.setting.hysteresis_ppm;
+                    document.getElementById('hydro-dose-auto-input').value = data.setting.dose_duration_seconds;
+                    syncHydroForms(data.setting, data.schedule_summary);
+
+                    // Simpan nilai terbaru untuk pop up saat dibuka lagi nanti.
+                    document.getElementById('auto-setpoint').value = data.setting.setpoint_ppm;
+                    document.getElementById('auto-hysteresis').value = data.setting.hysteresis_ppm;
+                    document.getElementById('auto-duration').value = data.setting.dose_duration_seconds;
+
+                    renderHydroMode();
+
+                    const label = HYDRO.plants[HYDRO.plant]?.label ?? data.plant_label ?? 'tanaman';
+                    showToast(isStarting
+                        ? `Alat menyala. Mode Otomatis aktif untuk ${label}.`
+                        : `Mode Otomatis aktif untuk ${label}.`, 'success');
+                    return true;
+                } catch (e) {
+                    showToast(e.message, 'info');
+                    return false;
+                }
+            }
+
+            async function saveHydroSchedule() {
+                const schedule = collectSchedule('hydrosch');
+                if (!validateSchedule(schedule)) {
+                    return;
+                }
+
+                try {
+                    const data = await hydroPost(HYDRO.settingsUrl, schedule);
+                    syncHydroForms(data.setting, data.schedule_summary);
+                    showToast(`Jadwal dosing AB Mix disimpan: ${data.schedule_summary}.`, 'success');
+                } catch (e) {
+                    showToast(e.message, 'info');
+                }
+            }
+
+            function syncHydroForms(setting, summary) {
+                if (!setting) return;
+
+                if (setting.plant_type) {
+                    HYDRO.plant = setting.plant_type;
+                    const plantSelect = document.getElementById('auto-plant-select');
+                    if (plantSelect) {
+                        plantSelect.value = setting.plant_type;
+                    }
+                    renderHydroPlantPreview(setting.plant_type);
+                }
+
+                fillScheduleForm('auto', setting);
+                fillScheduleForm('hydrosch', setting);
+
+                if (summary !== undefined) {
+                    ['hydro-schedule-summary', 'hydro-schedule-text'].forEach(id => {
+                        const text = document.getElementById(id);
+                        if (text) text.innerText = summary;
+                    });
+                }
+            }
+
+            async function saveHydroParams() {
+                try {
+                    const data = await hydroPost(HYDRO.settingsUrl, {
+                        setpoint_ppm: parseInt(document.getElementById('hydro-setpoint-input').value, 10),
+                        hysteresis_ppm: parseInt(document.getElementById('hydro-hysteresis-input').value, 10),
+                        dose_duration_seconds: parseInt(document.getElementById('hydro-dose-auto-input').value, 10),
+                    });
+                    const s = data.setting;
+                    showToast(`Parameter disimpan. Setpoint ${s.setpoint_ppm} ± ${s.hysteresis_ppm} PPM.`, 'success');
+                } catch (e) {
+                    showToast(e.message, 'info');
+                }
+            }
+
+            function triggerDose() {
+                const pump = document.querySelector('input[name="hydro-pump"]:checked').value;
+                const duration = parseInt(document.getElementById('hydro-dose-duration').value, 10);
+                const label = pump === 'AB' ? 'Pump A + B' : `Pump ${pump}`;
+
+                Swal.fire({
+                    title: 'Jalankan Dosing Manual?',
+                    text: `${label} akan menyuntikkan nutrisi pekat selama ${duration} detik.`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#2E6C31',
+                    cancelButtonColor: '#6B7280',
+                    confirmButtonText: 'Ya, Jalankan!',
+                    cancelButtonText: 'Batal',
+                    reverseButtons: true,
+                    customClass: { popup: 'rounded-2xl' }
+                }).then(async (result) => {
+                    if (!result.isConfirmed) return;
+                    try {
+                        await hydroPost(HYDRO.doseUrl, { pump, duration_seconds: duration });
+                        showToast(`Perintah dosing dikirim. Menunggu ESP32.`, 'success');
+                    } catch (e) {
+                        showToast(e.message, 'info');
+                    }
+                });
+            }
+
+            document.addEventListener('DOMContentLoaded', renderHydroMode);
+
+            // ===== Kontrol Irigasi Cocopeat =====
+            const COCOPEAT = {
+                settingsUrl: "{{ route('cocopeat.settings') }}",
+                harvestUrl: "{{ route('plant-log.harvest') }}",
+                mode: "{{ $cocopeat->mode }}",
+                plant: "{{ $cocopeat->plant_variety }}",
+                pump: "{{ $cocopeat->pump_manual_state }}",
+                running: {{ $cocopeat->is_running ? 'true' : 'false' }},
+                started: {{ $cocopeat->started_at ? 'true' : 'false' }},
+                plants: @json($cocoPlants),
+            };
+
+            function toggleSchedule(prefix) {
+                const enabled = document.getElementById(`${prefix}-schedule-enabled`)?.checked;
+                const fields = document.getElementById(`${prefix}-schedule-fields`);
+                if (!fields) return;
+                fields.classList.toggle('opacity-50', !enabled);
+                fields.classList.toggle('pointer-events-none', !enabled);
+            }
+
+            function toggleScheduleType(prefix) {
+                const type = document.getElementById(`${prefix}-schedule-type`)?.value;
+                document.getElementById(`${prefix}-interval-wrap`)?.classList.toggle('hidden', type !== 'interval');
+                document.getElementById(`${prefix}-times-wrap`)?.classList.toggle('hidden', type !== 'times');
+            }
+
+            function addScheduleTime(containerId, value = '') {
+                const container = document.getElementById(containerId);
+                if (!container) return;
+
+                const row = document.createElement('div');
+                row.className = 'flex gap-2';
+
+                const input = document.createElement('input');
+                input.type = 'time';
+                input.value = value;
+                input.className = 'flex-1 px-2.5 py-2 bg-white border border-brandBorder rounded-lg text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen';
+
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'px-2.5 rounded-lg border border-red-200 text-brandAlert bg-red-50 hover:bg-red-100 transition';
+                button.setAttribute('aria-label', 'Hapus jam');
+                button.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+                button.addEventListener('click', () => removeScheduleTime(button));
+
+                row.append(input, button);
+                container.append(row);
+            }
+
+            function removeScheduleTime(button) {
+                button.closest('div')?.remove();
+            }
+
+            function collectSchedule(prefix) {
+                const enabledEl = document.getElementById(`${prefix}-schedule-enabled`);
+                const typeEl = document.getElementById(`${prefix}-schedule-type`);
+                const intervalEl = document.getElementById(`${prefix}-schedule-interval`);
+                const unitEl = document.getElementById(`${prefix}-schedule-unit`);
+                const doseEl = document.getElementById(`${prefix}-schedule-dose`);
+                const intervalValue = parseInt(intervalEl?.value, 10);
+                const unit = unitEl?.value ?? 'minutes';
+                const times = Array.from(document.querySelectorAll(`#${prefix}-times-list input[type="time"]`))
+                    .map(input => input.value)
+                    .filter(Boolean);
+
+                return {
+                    schedule_enabled: !!enabledEl?.checked,
+                    schedule_type: typeEl?.value ?? 'interval',
+                    schedule_interval_minutes: Number.isFinite(intervalValue)
+                        ? (unit === 'hours' ? intervalValue * 60 : intervalValue)
+                        : null,
+                    schedule_start_time: document.getElementById(`${prefix}-schedule-start`)?.value || null,
+                    schedule_end_time: document.getElementById(`${prefix}-schedule-end`)?.value || null,
+                    schedule_times: times,
+                    schedule_duration_seconds: parseInt(doseEl?.value, 10),
+                };
+            }
+
+            function validateSchedule(schedule) {
+                if (!schedule.schedule_enabled) {
+                    return true;
+                }
+
+                if (schedule.schedule_type === 'interval' && (!schedule.schedule_interval_minutes || schedule.schedule_interval_minutes < 1)) {
+                    showToast('Isi interval jadwal (menit/jam) terlebih dahulu.', 'info');
+                    return false;
+                }
+
+                if (schedule.schedule_type === 'times' && schedule.schedule_times.length === 0) {
+                    showToast('Tambahkan minimal satu jam jadwal.', 'info');
+                    return false;
+                }
+
+                if (!Number.isFinite(schedule.schedule_duration_seconds) || schedule.schedule_duration_seconds < 1) {
+                    showToast('Isi durasi pompa per jadwal dengan benar.', 'info');
+                    return false;
+                }
+
+                return true;
+            }
+
+            function fillScheduleForm(prefix, setting) {
+                const enabled = document.getElementById(`${prefix}-schedule-enabled`);
+                if (!enabled || !setting) return;
+                enabled.checked = !!setting.schedule_enabled;
+                document.getElementById(`${prefix}-schedule-type`).value = setting.schedule_type || 'interval';
+
+                const minutes = parseInt(setting.schedule_interval_minutes ?? 60, 10) || 60;
+                const useHours = minutes >= 60 && minutes % 60 === 0;
+                document.getElementById(`${prefix}-schedule-unit`).value = useHours ? 'hours' : 'minutes';
+                document.getElementById(`${prefix}-schedule-interval`).value = useHours ? minutes / 60 : minutes;
+                document.getElementById(`${prefix}-schedule-dose`).value = setting.schedule_duration_seconds ?? 3;
+
+                const startTime = document.getElementById(`${prefix}-schedule-start`);
+                const endTime = document.getElementById(`${prefix}-schedule-end`);
+                if (startTime) startTime.value = setting.schedule_start_time ?? '';
+                if (endTime) endTime.value = setting.schedule_end_time ?? '';
+
+                const list = document.getElementById(`${prefix}-times-list`);
+                if (list) {
+                    list.innerHTML = '';
+                    (setting.schedule_times || []).forEach(time => addScheduleTime(`${prefix}-times-list`, time));
+                }
+
+                toggleSchedule(prefix);
+                toggleScheduleType(prefix);
+            }
+
+
+            function showToast(message, type = 'success') {
+                if (typeof Swal === 'undefined') {
+                    console.log(message);
+                    return;
+                }
+
+                Swal.fire({
+                    toast: true,
+                    position: 'top-end',
+                    icon: type === 'success' ? 'success' : 'info',
+                    title: message,
+                    showConfirmButton: false,
+                    timer: 3200,
+                    timerProgressBar: true,
+                    customClass: { popup: 'rounded-2xl shadow-lg' },
+                    didOpen: (toast) => {
+                        toast.addEventListener('mouseenter', Swal.stopTimer);
+                        toast.addEventListener('mouseleave', Swal.resumeTimer);
+                    },
+                });
+            }
+
+            async function setCocopeatMode(mode) {
+                try {
+                    const data = await hydroPost(COCOPEAT.settingsUrl, { mode });
+                    COCOPEAT.mode = data.setting.mode;
+                    COCOPEAT.pump = data.setting.pump_manual_state;
+                    COCOPEAT.running = data.setting.is_running;
+                    renderCocopeatMode();
+                    showToast(
+                        mode === 'manual'
+                            ? 'Mode Manual aktif. Pompa dapat dikendalikan lewat tombol ON/OFF.'
+                            : 'Mode Otomatis aktif. Pompa mengikuti jadwal dan threshold.',
+                        'success'
+                    );
+                } catch (e) {
+                    showToast(e.message, 'info');
+                }
+            }
+
+            async function setCocopeatPump(state) {
+                if (COCOPEAT.mode !== 'manual') {
+                    showToast('Pompa manual hanya dapat dijalankan pada mode Manual.', 'info');
+                    return;
+                }
+
+                try {
+                    const data = await hydroPost(COCOPEAT.settingsUrl, { pump_manual_state: state });
+                    COCOPEAT.pump = data.setting.pump_manual_state;
+                    renderCocopeatMode();
+                    showToast(`Perintah pompa dikirim. ESP32 menerapkan pada polling berikutnya.`, 'success');
+                } catch (e) {
+                    showToast(e.message, 'info');
+                }
+            }
+
+            function renderCocopeatMode() {
+                const manual = COCOPEAT.mode === 'manual';
+                const modeText = document.getElementById('coco-mode-text');
+                if (!modeText) return;
+
+                modeText.innerText = manual ? 'Manual (Web Override)' : 'Otomatis (Jadwal & Threshold)';
+                document.getElementById('coco-btn-auto').className = `flex-1 py-1.5 text-xs font-semibold rounded-lg border transition ${manual ? 'bg-white text-brandMuted border-brandBorder' : 'bg-brandGreen text-white border-brandGreen'}`;
+                document.getElementById('coco-btn-manual').className = `flex-1 py-1.5 text-xs font-semibold rounded-lg border transition ${manual ? 'bg-brandGreen text-white border-brandGreen' : 'bg-white text-brandMuted border-brandBorder'}`;
+
+                const pumpCard = document.getElementById('card-coco-pump');
+                pumpCard.classList.toggle('opacity-50', !manual || !COCOPEAT.running);
+                pumpCard.querySelectorAll('button').forEach(button => button.disabled = !manual || !COCOPEAT.running);
+
+                const pumpText = document.getElementById('coco-pump-text');
+                pumpText.innerText = COCOPEAT.pump === 'on' ? 'Pompa ON (manual)' : 'Pompa OFF (standby)';
+                pumpText.className = `text-xs font-bold mt-0.5 ${COCOPEAT.pump === 'on' ? 'text-brandGreen' : 'text-brandMuted'}`;
+
+                const plantText = document.getElementById('coco-plant-text');
+                if (plantText) {
+                    plantText.innerText = COCOPEAT.plants[COCOPEAT.plant]?.label ?? 'Cabai Rawit';
+                }
+
+                // Status alat & sinkronisasi dengan Alpine (tombol popup / Hentikan Alat).
+                document.getElementById('coco-run-text').innerText = COCOPEAT.running
+                    ? 'Alat Sedang Jalan'
+                    : (COCOPEAT.started ? 'Alat Berhenti (sesi tersimpan)' : 'Alat Belum Dinyalakan');
+                document.getElementById('coco-run-text').className = COCOPEAT.running ? 'text-brandGreen' : 'text-brandMuted';
+                document.getElementById('coco-run-dot').className = `w-2 h-2 rounded-full ${COCOPEAT.running ? 'bg-green-500 animate-pulse' : 'bg-gray-400'}`;
+                window.dispatchEvent(new CustomEvent('coco-state', { detail: { running: COCOPEAT.running } }));
+                window.dispatchEvent(new CustomEvent('coco-started', { detail: { started: COCOPEAT.started } }));
+
+                // Jadwal & threshold hanya dapat diubah pada mode manual (atau lewat pop up saat alat berhenti).
+                // Jadwal penyiraman tetap dapat diubah saat alat berjalan.
+                const thresholdCard = document.getElementById('card-coco-threshold');
+                [thresholdCard].forEach(card => {
+                    if (!card) return;
+                    card.classList.toggle('opacity-50', !manual || !COCOPEAT.running);
+                    card.querySelectorAll('input, button, select').forEach(el => el.disabled = !manual || !COCOPEAT.running);
+                });
+            }
+
+            function renderCocopeatPlantPreview(plantKey) {
+                const preset = COCOPEAT.plants[plantKey];
+                if (!preset) return;
+
+                const name = document.getElementById('coco-plant-name');
+                const latin = document.getElementById('coco-plant-latin');
+                const description = document.getElementById('coco-plant-description');
+                if (name) name.innerText = preset.label;
+                if (latin) latin.innerText = preset.latin || '';
+                if (description) description.innerText = preset.description || '';
+
+                const image = document.getElementById('coco-plant-image');
+                const placeholder = document.getElementById('coco-plant-placeholder');
+                if (image && placeholder) {
+                    if (preset.image_url) {
+                        image.src = preset.image_url;
+                        image.classList.remove('hidden');
+                        placeholder.classList.add('hidden');
+                    } else {
+                        image.removeAttribute('src');
+                        image.classList.add('hidden');
+                        placeholder.classList.remove('hidden');
+                    }
+                }
+            }
+
+            function applyCocopeatPreset(plantKey) {
+                const preset = COCOPEAT.plants[plantKey];
+                if (!preset) return;
+
+                const select = document.getElementById('coco-plant-select');
+                if (select && select.value !== plantKey) {
+                    select.value = plantKey;
+                }
+
+                const humidity = document.getElementById('cocopop-threshold-hum');
+                const temperature = document.getElementById('cocopop-threshold-temp');
+                if (humidity && preset.threshold_humidity !== null) humidity.value = preset.threshold_humidity;
+                if (temperature && preset.threshold_temperature !== null) temperature.value = preset.threshold_temperature;
+
+                renderCocopeatPlantPreview(plantKey);
+            }
+
+            async function saveCocopeatSchedule() {
+                const schedule = collectSchedule('coco');
+                if (!validateSchedule(schedule)) {
+                    return;
+                }
+
+                try {
+                    const data = await hydroPost(COCOPEAT.settingsUrl, schedule);
+                    syncCocopeatForms(data.setting, data.schedule_summary);
+                    showToast(`Jadwal penyiraman cocopeat disimpan: ${data.schedule_summary}.`, 'success');
+                } catch (e) {
+                    showToast(e.message, 'info');
+                }
+            }
+
+            async function saveCocopeatThreshold() {
+                const humidity = parseInt(document.getElementById('coco-threshold-hum').value, 10);
+                const temperature = parseInt(document.getElementById('coco-threshold-temp').value, 10);
+
+                if (!Number.isFinite(humidity) || !Number.isFinite(temperature)) {
+                    showToast('Lengkapi nilai threshold kelembapan dan suhu.', 'info');
+                    return;
+                }
+
+                try {
+                    await hydroPost(COCOPEAT.settingsUrl, { threshold_humidity: humidity, threshold_temperature: temperature }).then((data) => syncCocopeatForms(data.setting));
+                    showToast('Threshold disimpan.', 'success');
+                } catch (e) {
+                    showToast(e.message, 'info');
+                }
+            }
+
+            async function resumeCocopeatAuto() {
+                try {
+                    const data = await hydroPost(COCOPEAT.settingsUrl, { mode: 'auto' });
+                    COCOPEAT.mode = data.setting.mode;
+                    COCOPEAT.pump = data.setting.pump_manual_state;
+                    COCOPEAT.running = data.setting.is_running;
+                    syncCocopeatForms(data.setting, data.schedule_summary);
+                    renderCocopeatMode();
+                    showToast('Mode Otomatis aktif. Jadwal dan threshold tersimpan digunakan.', 'success');
+                } catch (e) {
+                    showToast(e.message, 'info');
+                }
+            }
+
+            async function stopCocopeatDevice() {
+                const result = await Swal.fire({
+                    title: 'Hentikan Alat Cocopeat?',
+                    text: 'Alat berhenti tanpa panen. Pengaturan dan varietas tetap tersimpan.',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#DC2626',
+                    cancelButtonColor: '#6B7280',
+                    confirmButtonText: 'Ya, Hentikan',
+                    cancelButtonText: 'Batal',
+                    reverseButtons: true,
+                    customClass: { popup: 'rounded-2xl' }
+                });
+
+                if (!result.isConfirmed) return;
+
+                try {
+                    const data = await hydroPost(COCOPEAT.settingsUrl, { is_running: false });
+                    COCOPEAT.mode = data.setting.mode;
+                    COCOPEAT.pump = data.setting.pump_manual_state;
+                    COCOPEAT.running = data.setting.is_running;
+                    COCOPEAT.started = data.setting.started_at !== null;
+                    renderCocopeatMode();
+                    showToast('Alat berhenti. Sesi tanam tetap tersimpan.', 'success');
+                } catch (e) {
+                    showToast(e.message, 'info');
+                }
+            }
+
+            /**
+             * Nyalakan alat cocopeat. Sesi lama dilanjutkan tanpa memilih varietas lagi.
+             * Setelah panen, sesi baru wajib memilih varietas.
+             */
+            async function startCocopeatDevice(plant = null) {
+                const isNewSession = !COCOPEAT.started;
+                const selectedPlant = plant;
+
+                if (isNewSession && !selectedPlant) {
+                    showToast('Pilih varietas terlebih dahulu sebelum menyalakan alat.', 'info');
+                    return false;
+                }
+
+                try {
+                    const payload = { is_running: true };
+                    if (isNewSession) {
+                        payload.plant_variety = selectedPlant;
+                    }
+
+                    const data = await hydroPost(COCOPEAT.settingsUrl, payload);
+                    COCOPEAT.mode = data.setting.mode;
+                    COCOPEAT.plant = data.setting.plant_variety;
+                    COCOPEAT.pump = data.setting.pump_manual_state;
+                    COCOPEAT.running = data.setting.is_running;
+                    COCOPEAT.started = data.setting.started_at !== null;
+                    syncCocopeatForms(data.setting, data.schedule_summary);
+                    if (isNewSession) {
+                        applyCocopeatPreset(COCOPEAT.plant);
+                    }
+                    renderCocopeatMode();
+
+                    const label = COCOPEAT.plants[COCOPEAT.plant]?.label ?? data.plant_label ?? 'tanaman';
+                    showToast(isNewSession
+                        ? `Alat cocopeat menyala untuk ${label}. Pilih mode Otomatis atau Manual untuk melanjutkan.`
+                        : `Alat cocopeat menyala kembali untuk ${label}. Mode ${COCOPEAT.mode === 'auto' ? 'Otomatis' : 'Manual'} dilanjutkan.`, 'success');
+                    return true;
+                } catch (e) {
+                    showToast(e.message, 'info');
+                    return false;
+                }
+            }
+
+            function localDateInputValue() {
+                const today = new Date();
+                return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+            }
+
+            async function promptHarvest(label, running) {
+                const statusText = 'Panen akan menghentikan alat dan mereset sesi tanam. Data panen disimpan di Catatan & Panen.';
+
+                const result = await Swal.fire({
+                    title: 'Catat Panen & Reset Sesi?',
+                    html: `
+                        <p style="font-size:0.875rem;color:#4B5563;line-height:1.5;">${label} — ${statusText}</p>
+                        <div style="text-align:left;margin-top:1rem;">
+                            <label for="harvest-date" style="display:block;font-size:0.75rem;font-weight:600;color:#4B5563;margin-bottom:0.25rem;">Tanggal panen</label>
+                            <input id="harvest-date" type="date" value="${localDateInputValue()}" class="swal2-input" style="margin:0;width:100%;box-sizing:border-box;">
+                            <label for="harvest-note" style="display:block;font-size:0.75rem;font-weight:600;color:#4B5563;margin-top:0.75rem;margin-bottom:0.25rem;">Catatan panen (opsional)</label>
+                            <textarea id="harvest-note" rows="3" placeholder="Misal: hasil panen 1,2 kg, kondisi tanaman sehat..." class="swal2-textarea" style="margin:0;width:100%;box-sizing:border-box;"></textarea>
+                        </div>
+                    `,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#2E6C31',
+                    cancelButtonColor: '#6B7280',
+                    confirmButtonText: 'Ya, Catat Panen',
+                    cancelButtonText: 'Batal',
+                    reverseButtons: true,
+                    customClass: { popup: 'rounded-2xl' },
+                    preConfirm: () => {
+                        const date = document.getElementById('harvest-date')?.value;
+                        if (!date) {
+                            Swal.showValidationMessage('Tanggal panen wajib diisi.');
+                            return false;
+                        }
+                        return {
+                            harvested_at: date,
+                            notes: (document.getElementById('harvest-note')?.value || '').trim(),
+                        };
+                    },
+                });
+
+                return result.isConfirmed ? result.value : null;
+            }
+
+            async function harvestDevice(type, label) {
+                const isHydro = type === 'hidroponik';
+                const payload = await promptHarvest(label, isHydro ? HYDRO.running : COCOPEAT.running);
+                if (!payload) return;
+
+                try {
+                    const url = isHydro ? HYDRO.harvestUrl : COCOPEAT.harvestUrl;
+                    const data = await hydroPost(url, { type, ...payload });
+
+                    if (isHydro) {
+                        HYDRO.mode = data.setting.mode;
+                        HYDRO.running = data.setting.is_running;
+                        HYDRO.started = data.setting.started_at !== null;
+                        renderHydroMode();
+                    } else {
+                        COCOPEAT.mode = data.setting.mode;
+                        COCOPEAT.pump = data.setting.pump_manual_state;
+                        COCOPEAT.running = data.setting.is_running;
+                        COCOPEAT.started = data.setting.started_at !== null;
+                        renderCocopeatMode();
+                    }
+
+                    showToast(`Panen ${label} dicatat. Sesi tanam direset.`, 'success');
+                } catch (e) {
+                    showToast(e.message, 'info');
+                }
+            }
+
+            function harvestHydro() {
+                const label = HYDRO.plants[HYDRO.plant]?.label ?? 'Pakcoy';
+                return harvestDevice('hidroponik', label);
+            }
+
+            function harvestCocopeat() {
+                const label = COCOPEAT.plants[COCOPEAT.plant]?.label ?? 'Media Cocopeat';
+                return harvestDevice('cocopeat', label);
+            }
+
+            function syncCocopeatForms(setting, summary) {
+                if (!setting) return;
+
+                fillScheduleForm('coco', setting);
+                fillScheduleForm('cocopop', setting);
+
+                const hum = document.getElementById('coco-threshold-hum');
+                const temp = document.getElementById('coco-threshold-temp');
+                const popHum = document.getElementById('cocopop-threshold-hum');
+                const popTemp = document.getElementById('cocopop-threshold-temp');
+                if (hum) hum.value = setting.threshold_humidity;
+                if (temp) temp.value = setting.threshold_temperature;
+                if (popHum) popHum.value = setting.threshold_humidity;
+                if (popTemp) popTemp.value = setting.threshold_temperature;
+
+                if (setting.plant_variety) {
+                    COCOPEAT.plant = setting.plant_variety;
+                    const plantSelect = document.getElementById('coco-plant-select');
+                    if (plantSelect) plantSelect.value = setting.plant_variety;
+                    renderCocopeatPlantPreview(setting.plant_variety);
+                }
+
+                const plantText = document.getElementById('coco-plant-text');
+                if (plantText) {
+                    plantText.innerText = COCOPEAT.plants[COCOPEAT.plant]?.label ?? 'Cabai Rawit';
+                }
+
+                if (summary !== undefined) {
+                    ['coco-schedule-summary', 'coco-schedule-text'].forEach(id => {
+                        const text = document.getElementById(id);
+                        if (text) text.innerText = summary;
+                    });
+                }
+            }
+
+            async function saveCocopeatAutoConfig() {
+                if (COCOPEAT.started && !COCOPEAT.running) {
+                    showToast('Tekan Nyalakan Alat Kembali terlebih dahulu untuk melanjutkan sesi tanam.', 'info');
+                    return false;
+                }
+
+                const isStarting = !COCOPEAT.started;
+                const schedule = collectSchedule('cocopop');
+                if (!validateSchedule(schedule)) {
+                    return false;
+                }
+
+                const plant = document.getElementById('coco-plant-select')?.value;
+                const humidity = parseInt(document.getElementById('cocopop-threshold-hum').value, 10);
+                const temperature = parseInt(document.getElementById('cocopop-threshold-temp').value, 10);
+                if (!plant) {
+                    showToast('Pilih varietas Media Cocopeat terlebih dahulu.', 'info');
+                    return false;
+                }
+                if (!Number.isFinite(humidity) || !Number.isFinite(temperature)) {
+                    showToast('Lengkapi threshold kelembapan dan suhu.', 'info');
+                    return false;
+                }
+
+                try {
+                    const data = await hydroPost(COCOPEAT.settingsUrl, {
+                        mode: 'auto',
+                        is_running: true,
+                        plant_variety: plant,
+                        ...schedule,
+                        threshold_humidity: humidity,
+                        threshold_temperature: temperature,
+                    });
+
+                    COCOPEAT.mode = data.setting.mode;
+                    COCOPEAT.plant = data.setting.plant_variety;
+                    COCOPEAT.pump = data.setting.pump_manual_state;
+                    COCOPEAT.running = data.setting.is_running;
+                    COCOPEAT.started = data.setting.started_at !== null;
+                    syncCocopeatForms(data.setting, data.schedule_summary);
+                    renderCocopeatMode();
+
+                    const label = COCOPEAT.plants[COCOPEAT.plant]?.label ?? 'varietas';
+                    showToast(isStarting
+                        ? `Alat menyala. Mode Otomatis aktif untuk ${label}.`
+                        : `Mode Otomatis aktif untuk ${label}.`, 'success');
+                    return true;
+                } catch (e) {
+                    showToast(e.message, 'info');
+                    return false;
+                }
+            }
+
+            document.addEventListener('DOMContentLoaded', renderCocopeatMode);
+
+        </script>
+    </x-slot:scripts>
+</x-brmp-layout>

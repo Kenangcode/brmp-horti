@@ -1,0 +1,35 @@
+flowchart TD
+    A[Mulai] --> B[Buka aplikasi<br/>BRMP Hortikultura]
+    B --> C{Sudah login?}
+    C -- Belum --> D[Isi email<br/>dan kata sandi]
+    D --> E{Kredensial valid?}
+    E -- Tidak --> F[Tampilkan<br/>pesan kesalahan]
+    F --> D
+    E -- Ya --> G[Dashboard Pemantauan<br/>TDS, suhu air, status pompa,<br/>grafik, dan log dosing]
+    C -- Ya --> G
+
+    G --> H{Pilih menu}
+
+    H -- Kontrol Irigasi --> K[Panel Kontrol Dosing<br/>• Mode otomatis: pop up tanaman<br/>(Pakcoy) + setpoint, histeresis,<br/>dan durasi<br/>• Status alat: jalan / berhenti<br/>• Mode manual: pompa A/B/AB,<br/>durasi 1-10 detik]
+    H -- Riwayat Sensor --> R[Riwayat Sensor dan Dosing<br/>• Filter jenis lahan<br/>• Tabel riwayat<br/>• Export CSV (admin<br/>& petugas lapangan)]
+    H -- Log Tanaman --> L[Log Tanaman<br/>• Tambah catatan aktivitas<br/>• Data morfologi tanaman<br/>untuk hidroponik]
+    H -- Profil --> P[Profil Pengguna<br/>• Perbarui nama dan email<br/>• Perbarui kata sandi]
+    H -- Logout --> Z[Selesai]
+
+    K --> I5[Kembali ke<br/>Dashboard]
+    R --> I5
+    L --> I5
+    P --> I5
+    I5 --> H
+
+    classDef startend fill:#2E6C31,color:#FFFFFF,stroke:#1F4F22,stroke-width:2px;
+    classDef decision fill:#EBC815,color:#1F2937,stroke:#B99A0F,stroke-width:2px;
+    classDef process fill:#F8FAFC,color:#1F2937,stroke:#153987,stroke-width:1.5px;
+    classDef return fill:#EEF4FF,color:#153987,stroke:#153987,stroke-width:1.5px;
+
+    class A,Z startend;
+    class C,E,H decision;
+    class B,D,F,G,K,R,L,P process;
+    class I5 return;
+
+

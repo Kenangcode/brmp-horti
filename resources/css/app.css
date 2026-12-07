@@ -1,0 +1,85 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+    background-color: #F8FAFC;
+    color: #1F2937;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior-y: none;
+}
+
+.modern-card {
+    background-color: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 16px;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
+    transition: all 0.3s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .modern-card:hover {
+        transform: translateY(-4px);
+        border-color: #2E6C31;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+    }
+}
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #F8FAFC; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+.value-update { transition: color 0.3s ease; }
+[x-cloak] { display: none !important; }
+button, a { touch-action: manipulation; }
+.scroll-touch { -webkit-overflow-scrolling: touch; }
+
+.line-clamp-1,
+.line-clamp-2 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.line-clamp-1 { -webkit-line-clamp: 1; }
+.line-clamp-2 { -webkit-line-clamp: 2; }
+
+/* Jangan biarkan teks pilihan panjang menabrak ikon panah select. */
+select:not([multiple]):not([size]) {
+    min-width: 0;
+    padding-right: 2.75rem !important;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+    background-position: right 0.75rem center;
+    background-size: 1rem 1rem;
+}
+
+@media (max-width: 767px) {
+    /* iOS akan auto-zoom bila font input < 16px */
+    #main-content input:not([type="checkbox"]):not([type="radio"]),
+    #main-content select,
+    #main-content textarea { font-size: 16px; }
+
+    /* Input & select cukup tinggi untuk jari, termasuk yang tidak punya padding */
+    #main-content input:not([type="checkbox"]):not([type="radio"]),
+    #main-content select,
+    #main-content textarea {
+        min-height: 44px;
+        padding-top: 0.5rem;
+        padding-bottom: 0.5rem;
+    }
+
+    /* Target sentuh minimal 44px agar nyaman dipencet */
+    #main-content button,
+    #main-content [role="button"],
+    #main-content .tap-target { min-height: 44px; }
+    #main-content { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+    header button, aside button { min-width: 44px; min-height: 44px; }
+    header a { min-height: 44px; }
+    aside nav a { min-height: 44px; }
+    aside > div:last-child { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+    #main-content nav[aria-label="Pagination Navigation"] a { min-height: 44px; display: inline-flex; align-items: center; }
+}
+
