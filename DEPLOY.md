@@ -94,9 +94,78 @@ Jika `public/build` tidak ikut di-commit, `npm run build` wajib dijalankan di se
 
 ## 5. Jika memakai Vercel
 
-Vercel tidak memakai `git pull` manual. Push ke GitHub akan otomatis memicu deploy.
+Vercel tidak memakai `git pull` manual. Push ke GitHub akan otomatis memicu deploy setelah repo terhubung.
 
-Namun aplikasi Laravel + MySQL + perangkat ESP32 biasanya lebih cocok di VPS, cPanel, atau hosting Laravel. Vercel serverless bukan host standar untuk koneksi MySQL lokal dan polling ESP32 di jaringan lokal.
+### Syarat wajib
+
+1. Login Connection GitHub ditambahkan di Vercel:
+   - Buka `https://vercel.com/account/login-connections`
+   - Hubungkan akun GitHub yang memiliki repo
+2. Database MySQL harus bisa diakses dari internet. MySQL cPanel biasanya menolak koneksi dari IP Vercel. Gunakan MySQL cloud seperti Railway, Aiven, atau TiDB Cloud.
+3. Storage upload harus memakai object storage (S3/R2) karena filesystem container Vercel tidak permanen.
+
+### Konfigurasi container
+
+Project ini sudah memiliki `Dockerfile` dan `.dockerignore`.
+
+Set framework project Vercel ke container:
+
+```bash
+vercel project update --framework container --yes
+```
+
+Lalu deploy:
+
+```bash
+vercel --prod
+```
+
+### Environment variables Vercel
+
+Isi minimal:
+
+```env
+APP_NAME="BRMP Hortikultura"
+APP_ENV=production
+APP_DEBUG=false
+APP_KEY=base64:...
+APP_URL=https://domain-anda.com
+
+DB_CONNECTION=mysql
+DB_HOST=host-database
+DB_PORT=3306
+DB_DATABASE=nama_database
+DB_USERNAME=user_database
+DB_PASSWORD=password_database
+
+SESSION_DRIVER=database
+CACHE_STORE=database
+QUEUE_CONNECTION=database
+LOG_CHANNEL=stderr
+
+IOT_API_KEY=kunci-rahasia-iot
+```
+
+Jika provider MySQL mewajibkan sertifikat SSL:
+
+```env
+MYSQL_ATTR_SSL_CA=/etc/ssl/certs/ca-certificates.crt
+```
+
+### Migration ke database cloud
+
+Jalankan dari komputer lokal dengan `.env` sementara yang mengarah ke database cloud:
+
+```bash
+php artisan migrate --force
+php artisan admin:create
+```
+
+Jangan menjalankan `migrate:fresh` di database yang sudah berisi data.
+
+### Catatan penting
+
+Aplikasi Laravel + MySQL + ESP32 tetap lebih stabil di VPS atau cPanel yang mendukung PHP. Vercel cocok untuk web server container, tetapi database dan storage tetap harus eksternal.
 
 ## 6. Checklist production
 
