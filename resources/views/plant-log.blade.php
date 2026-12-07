@@ -1,5 +1,5 @@
 <x-brmp-layout>
-    <x-slot:title>Catatan & Panen - BRMP Hortikultura</x-slot:title>
+    <x-slot:title>Catatan & Panen - HortiSync</x-slot:title>
 
     <div x-data="{
         openModal: false,

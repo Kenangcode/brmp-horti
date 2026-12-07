@@ -1,5 +1,5 @@
 <x-brmp-layout>
-    <x-slot:title>Varietas Tanaman - BRMP Hortikultura</x-slot:title>
+    <x-slot:title>Varietas Tanaman - HortiSync</x-slot:title>
 
     <div x-data="{
         createOpen: {{ old('form') === 'create' ? 'true' : 'false' }},

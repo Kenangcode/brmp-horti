@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - BRMP Hortikultura</title>
+    <title>Login - HortiSync</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
@@ -14,8 +14,8 @@
                     colors: {
                         brandBg: '#F8FAFC',
                         brandCard: '#FFFFFF',
-                        brandGreen: '#2E6C31',     /* Hijau logo BRMP */
-                        brandBlue: '#153987',      /* Biru logo Hortikultura */
+                        brandGreen: '#2E6C31',     /* Hijau logo HortiSync */
+                        brandBlue: '#153987',      /* Biru logo HortiSync */
                         brandYellow: '#EBC815',    /* Kuning emblem */
                         brandText: '#1F2937',
                         brandMuted: '#6B7280',
@@ -47,12 +47,12 @@
 
     <div class="w-full max-w-md">
         
-        <!-- Logo BRMP pada halaman Login -->
+        <!-- Logo HortiSync pada halaman Login -->
         <div class="text-center mb-8">
             <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-white shadow-md mb-4 p-2 border border-brandBorder">
-                <img src="{{ asset('images/logo-brmp.png') }}" alt="Logo BRMP" class="w-full h-full object-contain">
+                <img src="{{ asset('images/logo-brmp.png') }}" alt="Logo HortiSync" class="w-full h-full object-contain">
             </div>
-            <h1 class="text-2xl font-bold text-brandText">BRMP Hortikultura</h1>
+            <h1 class="text-2xl font-bold text-brandText">HortiSync</h1>
             <p class="text-sm text-brandMuted mt-1">Sistem Pemantauan Irigasi & Sensor Lahan</p>
         </div>
 
@@ -78,7 +78,7 @@
                         </span>
                         <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username"
                             class="w-full pl-10 pr-4 py-3 bg-brandBg border border-brandBorder rounded-xl text-base sm:text-sm text-brandText focus:outline-none focus:border-brandGreen focus:ring-1 focus:ring-brandGreen transition"
-                            placeholder="nama@brmp.go.id">
+                            placeholder="nama@email.com">
                     </div>
                     @error('email')
                         <p class="text-xs text-brandAlert mt-1.5">{{ $message }}</p>
@@ -125,7 +125,7 @@
             <div class="mt-6 text-center border-t border-brandBorder pt-5">
                 <p class="text-sm text-brandMuted">
                     Belum punya akun? 
-                    <a href="{{ url('/login') }}" class="text-brandBlue font-semibold hover:underline ml-1">Hubungi Admin BRMP.</a>
+                    <a href="{{ url('/login') }}" class="text-brandBlue font-semibold hover:underline ml-1">Hubungi Admin HortiSync.</a>
                 </p>
             </div>
 
@@ -133,7 +133,7 @@
 
         <!-- Footer Kecil -->
         <p class="text-center text-xs text-brandMuted mt-8">
-            &copy; 2026 BRMP Hortikultura. All rights reserved.
+            &copy; 2026 HortiSync. All rights reserved.
         </p>
 
     </div>

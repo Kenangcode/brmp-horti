@@ -1,5 +1,5 @@
 <x-brmp-layout>
-    <x-slot:title>Kelola Web - BRMP Hortikultura</x-slot:title>
+    <x-slot:title>Kelola Web - HortiSync</x-slot:title>
 
     <div x-data="{
         createUserOpen: {{ old('form') === 'create-user' ? 'true' : 'false' }},

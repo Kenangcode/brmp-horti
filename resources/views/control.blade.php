@@ -1,5 +1,5 @@
 <x-brmp-layout>
-    <x-slot:title>Pusat Kontrol - BRMP Hortikultura</x-slot:title>
+    <x-slot:title>Pusat Kontrol - HortiSync</x-slot:title>
 
     @php
         $autoPlants = \App\Models\PlantVariety::options();

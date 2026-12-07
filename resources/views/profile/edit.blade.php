@@ -1,5 +1,5 @@
 <x-brmp-layout>
-    <x-slot:title>Profil Pengguna - BRMP Hortikultura</x-slot:title>
+    <x-slot:title>Profil Pengguna - HortiSync</x-slot:title>
     <x-slot:headerTitle>Pengaturan Profil</x-slot:headerTitle>
 
     <div class="max-w-7xl mx-auto space-y-6">

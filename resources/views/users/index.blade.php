@@ -1,5 +1,5 @@
 <x-brmp-layout>
-    <x-slot:title>Kelola Pengguna - BRMP Hortikultura</x-slot:title>
+    <x-slot:title>Kelola Pengguna - HortiSync</x-slot:title>
 
     <div
         x-data="{
@@ -245,7 +245,7 @@
                                     <div>
                                         <label for="create-email" class="block text-xs font-medium text-brandMuted">Email</label>
                                         <input id="create-email" type="email" name="email" required value="{{ old('form') === 'create' ? old('email') : '' }}"
-                                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brandGreen focus:ring-brandGreen sm:text-sm" placeholder="petugas@brmp.co.id">
+                                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brandGreen focus:ring-brandGreen sm:text-sm" placeholder="petugas@email.com">
                                     </div>
                                     <div class="px-3 py-2 bg-brandBg rounded-lg border border-brandBorder">
                                         <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Role Akun</p>

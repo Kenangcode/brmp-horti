@@ -1,5 +1,5 @@
 <x-brmp-layout>
-    <x-slot:title>Stok Bahan - BRMP Hortikultura</x-slot:title>
+    <x-slot:title>Stok Bahan - HortiSync</x-slot:title>
 
     @php
         $categoryLabels = [

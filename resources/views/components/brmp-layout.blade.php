@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $title ?? 'BRMP Hortikultura' }}</title>
+    <title>{{ $title ?? 'HortiSync' }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -23,8 +23,8 @@
         <!-- Logo -->
         <div class="h-16 flex items-center justify-between md:justify-start px-4 border-b border-white/20 gap-3">
             <div class="flex items-center gap-3">
-                <img src="{{ asset('images/logo-brmp.png') }}" alt="Logo BRMP" class="w-9 h-9 object-contain bg-white rounded-lg p-1 shadow-sm" onerror="this.src='https://via.placeholder.com/36'">
-                <span class="font-bold text-lg tracking-wide text-white">BRMP<span class="text-brandYellow">Horti</span></span>
+                <img src="{{ asset('images/logo-brmp.png') }}" alt="Logo HortiSync" class="w-9 h-9 object-contain bg-white rounded-lg p-1 shadow-sm" onerror="this.src='https://via.placeholder.com/36'">
+                <span class="font-bold text-lg tracking-wide text-white">Horti<span class="text-brandYellow">Sync</span></span>
             </div>
             <!-- Tombol Close Sidebar (Mobile) -->
             <button type="button" @click="sidebarOpen = false" class="md:hidden text-white/80 hover:text-white p-2 rounded-lg hover:bg-white/10 transition" aria-label="Tutup Menu">

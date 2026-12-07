@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pemulihan Sandi - BRMP Hortikultura</title>
+    <title>Pemulihan Sandi - HortiSync</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
@@ -50,7 +50,7 @@
         <!-- Logo & Header Branding -->
         <div class="text-center mb-8">
             <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-white shadow-md mb-4 p-2 border border-brandBorder">
-                <img src="{{ asset('images/logo-brmp.png') }}" alt="Logo BRMP" class="w-full h-full object-contain">
+                <img src="{{ asset('images/logo-brmp.png') }}" alt="Logo HortiSync" class="w-full h-full object-contain">
             </div>
             <h1 class="text-2xl font-bold text-brandText">Pemulihan Sandi</h1>
             <p class="text-sm text-brandMuted mt-1">Atur ulang kata sandi akun Anda</p>
@@ -82,7 +82,7 @@
                         </span>
                         <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus
                             class="w-full pl-10 pr-4 py-3 bg-brandBg border border-brandBorder rounded-xl text-base sm:text-sm text-brandText focus:outline-none focus:border-brandGreen focus:ring-1 focus:ring-brandGreen transition"
-                            placeholder="nama@brmp.go.id">
+                            placeholder="nama@email.com">
                     </div>
                     @error('email')
                         <p class="text-xs text-brandAlert mt-1.5">{{ $message }}</p>

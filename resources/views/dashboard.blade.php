@@ -1,5 +1,5 @@
 <x-brmp-layout>
-    <x-slot:title>Dashboard BRMP Hortikultura</x-slot:title>
+    <x-slot:title>Dashboard HortiSync</x-slot:title>
 
     <div x-data="{ range: '1jam', chartSensor: 'hidroponik', statusSensor: 'hidroponik' }">
         <div class="mb-5 flex flex-col lg:flex-row lg:items-end justify-between gap-3">

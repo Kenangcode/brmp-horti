@@ -1,5 +1,5 @@
 <x-brmp-layout>
-    <x-slot:title>Riwayat Sensor - BRMP Hortikultura</x-slot:title>
+    <x-slot:title>Riwayat Sensor - HortiSync</x-slot:title>
     
     <div class="mb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
         <div>
