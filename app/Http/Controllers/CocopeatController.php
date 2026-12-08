@@ -32,11 +32,39 @@ class CocopeatController extends Controller
         $step = max(1, (int) ceil($readings->count() / 60));
         $series = $readings->values()->filter(fn ($_, $i) => $i % $step === 0)->values();
 
-        $latest = SensorData::where('type', 'cocopeat')->latest()->first();
-        $setting = CocopeatSetting::current();
+        $status = $this->statusPayload();
 
         return response()->json([
             'status' => 'success',
+            'setting' => $status['setting'],
+            'latest' => $status['latest'],
+            'series' => [
+                'labels' => $series->map(fn ($reading) => $reading->created_at->format($range === '24jam' ? 'H:i' : 'H:i:s')),
+                'moisture' => $series->pluck('kelembapan_tanah'),
+                'temp' => $series->pluck('suhu_tanah'),
+                'tds' => $series->pluck('tds_ppm'),
+            ],
+        ]);
+    }
+
+    /**
+     * Status ringan untuk polling dashboard: tanpa data grafik.
+     */
+    public function status(): JsonResponse
+    {
+        return response()->json([
+            'status' => 'success',
+        ] + $this->statusPayload());
+    }
+
+    /**
+     * Payload status yang dipakai overview dan endpoint polling.
+     */
+    private function statusPayload(): array
+    {
+        $setting = CocopeatSetting::current();
+
+        return [
             'setting' => [
                 'mode' => $setting->mode,
                 'is_running' => $setting->is_running,
@@ -48,14 +76,8 @@ class CocopeatController extends Controller
                 'threshold_temperature' => $setting->threshold_temperature,
                 'schedule_summary' => $setting->scheduleSummary(),
             ],
-            'latest' => $latest,
-            'series' => [
-                'labels' => $series->map(fn ($reading) => $reading->created_at->format($range === '24jam' ? 'H:i' : 'H:i:s')),
-                'moisture' => $series->pluck('kelembapan_tanah'),
-                'temp' => $series->pluck('suhu_tanah'),
-                'tds' => $series->pluck('tds_ppm'),
-            ],
-        ]);
+            'latest' => SensorData::where('type', 'cocopeat')->latest()->first(),
+        ];
     }
 
     public function updateSettings(Request $request): JsonResponse

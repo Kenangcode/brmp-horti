@@ -440,6 +440,19 @@ class HydroponicTest extends TestCase
             ->assertSee('hydrosch-schedule-enabled', false);
     }
 
+    public function test_status_endpoint_returns_latest_without_chart_series(): void
+    {
+        $user = User::factory()->create();
+        SensorData::create(['type' => 'hidroponik', 'tds_ppm' => 1210, 'suhu_air' => 26]);
+        DosingLog::create(['pump' => 'A', 'source' => 'auto', 'duration_seconds' => 3]);
+
+        $this->actingAs($user)->getJson(route('hydroponic.status'))
+            ->assertOk()
+            ->assertJsonPath('latest.tds_ppm', 1210)
+            ->assertJsonCount(1, 'logs')
+            ->assertJsonMissingPath('series');
+    }
+
     public function test_overview_and_pages_render(): void
     {
         $user = User::factory()->create();

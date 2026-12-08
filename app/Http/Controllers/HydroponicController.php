@@ -7,6 +7,7 @@ use App\Models\DosingCommand;
 use App\Models\DosingLog;
 use App\Models\HydroponicSetting;
 use App\Models\SensorData;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -35,17 +36,42 @@ class HydroponicController extends Controller
         $step = max(1, (int) ceil($readings->count() / 60));
         $series = $readings->values()->filter(fn ($_, $i) => $i % $step === 0)->values();
 
-        $latest = SensorData::where('type', 'hidroponik')->latest()->first();
+        $status = $this->statusPayload();
 
         return response()->json([
             'status' => 'success',
-            'setting' => HydroponicSetting::current(),
-            'latest' => $latest,
+            'setting' => $status['setting'],
+            'latest' => $status['latest'],
             'series' => [
                 'labels' => $series->map(fn ($r) => $r->created_at->format($request->range === '24jam' ? 'H:i' : 'H:i:s')),
                 'tds' => $series->pluck('tds_ppm'),
                 'temp' => $series->pluck('suhu_air'),
             ],
+            'logs' => $status['logs'],
+            'pending_command' => $status['pending_command'],
+        ]);
+    }
+
+    /**
+     * Status ringan untuk polling dashboard: tanpa data grafik.
+     */
+    public function status(): JsonResponse
+    {
+        return response()->json([
+            'status' => 'success',
+        ] + $this->statusPayload());
+    }
+
+    /**
+     * Payload status yang dipakai overview dan endpoint polling.
+     */
+    private function statusPayload(): array
+    {
+        $latest = SensorData::where('type', 'hidroponik')->latest()->first();
+
+        return [
+            'setting' => HydroponicSetting::current(),
+            'latest' => $latest,
             'logs' => DosingLog::latest()->limit(8)->get()->map(fn ($l) => [
                 'pump' => $l->pump,
                 'source' => $l->source,
@@ -56,7 +82,7 @@ class HydroponicController extends Controller
                 'time' => $l->created_at->format('d M, H:i'),
             ]),
             'pending_command' => DosingCommand::whereIn('status', ['pending', 'sent'])->exists(),
-        ]);
+        ];
     }
 
     /**

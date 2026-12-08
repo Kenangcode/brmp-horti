@@ -253,6 +253,27 @@ class CocopeatControlTest extends TestCase
             ->assertJsonPath('setting.mode', CocopeatSetting::current()->mode);
     }
 
+    public function test_cocopeat_status_endpoint_returns_latest_without_chart_series(): void
+    {
+        $user = User::factory()->create();
+
+        SensorData::create([
+            'type' => 'cocopeat',
+            'suhu_tanah' => 28.5,
+            'kelembapan_tanah' => 62,
+            'ph_tanah' => null,
+            'pompa_aktif' => false,
+            'tds_ppm' => 850,
+        ]);
+
+        $this->actingAs($user)
+            ->getJson(route('cocopeat.status'))
+            ->assertOk()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('latest.kelembapan_tanah', 62)
+            ->assertJsonMissingPath('series');
+    }
+
     public function test_cocopeat_config_requires_api_key(): void
     {
         $this->getJson('/api/cocopeat/config')->assertUnauthorized();

@@ -456,6 +456,21 @@
                 }
             }
 
+            async function fetchStatus(type) {
+                const url = type === 'cocopeat'
+                    ? `{{ route('cocopeat.status') }}`
+                    : `{{ route('hydroponic.status') }}`;
+
+                try {
+                    const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                    if (!response.ok) throw new Error(response.status);
+                    return await response.json();
+                } catch (error) {
+                    console.error(`Status ${type} Offline:`, error);
+                    return null;
+                }
+            }
+
             async function loadChart() {
                 const type = chartType;
                 const data = await fetchOverview(type);
@@ -470,7 +485,7 @@
 
             async function loadStatus() {
                 const type = statusType;
-                const data = await fetchOverview(type);
+                const data = await fetchStatus(type);
 
                 if (!data) {
                     updateNavbarSensorStatus(null);
@@ -497,10 +512,7 @@
 
             loadChart();
             loadStatus();
-            setInterval(() => {
-                loadChart();
-                loadStatus();
-            }, 5000);
+            setInterval(loadStatus, 10000);
         </script>
     </x-slot:scripts>
 </x-brmp-layout>

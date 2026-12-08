@@ -53,11 +53,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Rute Kontrol Hidroponik (setting, dosing manual, data dashboard)
     Route::get('/hydroponic/overview', [HydroponicController::class, 'overview'])->name('hydroponic.overview');
+    Route::get('/hydroponic/status', [HydroponicController::class, 'status'])->name('hydroponic.status');
     Route::post('/hydroponic/settings', [HydroponicController::class, 'updateSettings'])->name('hydroponic.settings');
     Route::post('/hydroponic/dose', [HydroponicController::class, 'dose'])->name('hydroponic.dose');
 
     // Rute Kontrol Media Cocopeat (mode, jadwal, pompa manual, threshold)
     Route::get('/cocopeat/overview', [CocopeatController::class, 'overview'])->name('cocopeat.overview');
+    Route::get('/cocopeat/status', [CocopeatController::class, 'status'])->name('cocopeat.status');
     Route::post('/cocopeat/settings', [CocopeatController::class, 'updateSettings'])->name('cocopeat.settings');
 
     // Rute Catatan & Panen Tanaman
