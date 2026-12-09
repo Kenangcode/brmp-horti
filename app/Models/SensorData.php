@@ -18,6 +18,7 @@ class SensorData extends Model
         'pompa_aktif',
         'tds_ppm',
         'suhu_air',
+        'ph_air',
         'dosing_a_aktif',
         'dosing_b_aktif',
     ];

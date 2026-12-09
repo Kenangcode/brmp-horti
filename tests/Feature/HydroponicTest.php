@@ -36,11 +36,26 @@ class HydroponicTest extends TestCase
         ]);
     }
 
-    public function test_hydroponic_reading_requires_tds_and_water_temp(): void
+    public function test_esp32_can_store_hydroponic_ph_reading(): void
+    {
+        $this->postJson('/api/sensor/store', [
+            'type' => 'hidroponik',
+            'tds_ppm' => 1240,
+            'ph_air' => 6.35,
+        ], $this->iotHeaders())->assertCreated();
+
+        $this->assertDatabaseHas('sensor_data', [
+            'type' => 'hidroponik',
+            'tds_ppm' => 1240,
+            'ph_air' => 6.35,
+        ]);
+    }
+
+    public function test_hydroponic_reading_requires_tds(): void
     {
         $this->postJson('/api/sensor/store', ['type' => 'hidroponik'], $this->iotHeaders())
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['tds_ppm', 'suhu_air']);
+            ->assertJsonValidationErrors(['tds_ppm']);
     }
 
     public function test_legacy_soil_payload_still_works_as_cocopeat(): void

@@ -22,6 +22,7 @@ class HistoryPageTest extends TestCase
             'type' => 'hidroponik',
             'tds_ppm' => 1180,
             'suhu_air' => 27.4,
+            'ph_air' => 6.35,
             'dosing_a_aktif' => true,
             'dosing_b_aktif' => false,
         ]);
@@ -54,6 +55,8 @@ class HistoryPageTest extends TestCase
             ->assertSee('Hidroponik')
             ->assertSee('Cocopeat')
             ->assertSee('1190')
+            ->assertSee('6.35')
+            ->assertSee('mon-hydro-ph', false)
             ->assertSee('Pump A aktif')
             ->assertSee('sm:hidden', false);
 

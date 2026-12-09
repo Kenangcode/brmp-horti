@@ -30,7 +30,7 @@ class HydroponicController extends Controller
         $readings = SensorData::where('type', 'hidroponik')
             ->where('created_at', '>=', $since)
             ->oldest()
-            ->get(['tds_ppm', 'suhu_air', 'created_at']);
+            ->get(['tds_ppm', 'suhu_air', 'ph_air', 'created_at']);
 
         // Batasi jumlah titik grafik agar tetap ringan
         $step = max(1, (int) ceil($readings->count() / 60));
@@ -45,6 +45,7 @@ class HydroponicController extends Controller
             'series' => [
                 'labels' => $series->map(fn ($r) => $r->created_at->format($request->range === '24jam' ? 'H:i' : 'H:i:s')),
                 'tds' => $series->pluck('tds_ppm'),
+                'ph' => $series->pluck('ph_air'),
                 'temp' => $series->pluck('suhu_air'),
             ],
             'logs' => $status['logs'],

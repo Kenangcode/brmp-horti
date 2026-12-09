@@ -14,7 +14,8 @@ class SensorDataController extends Controller
      * Fungsi untuk menerima POST data dari ESP32
      *
      * Tanpa field `type` data dianggap sensor tanah (cocopeat) agar perangkat lama tetap kompatibel.
-     * type=hidroponik mewajibkan tds_ppm & suhu_air (DS18B20).
+     * type=hidroponik mewajibkan tds_ppm; ph_air dan suhu_air bersifat opsional
+     * (rangkaian hidroponik memakai sensor pH dan TDS).
      */
     public function store(Request $request)
     {
@@ -28,7 +29,8 @@ class SensorDataController extends Controller
             'ph_tanah' => [Rule::requiredIf($type === 'cocopeat'), 'nullable', 'numeric'],
             'pompa_aktif' => [Rule::requiredIf($type === 'cocopeat'), 'nullable', 'boolean'],
             'tds_ppm' => [Rule::requiredIf($type === 'hidroponik'), 'nullable', 'numeric', 'min:0'],
-            'suhu_air' => [Rule::requiredIf($type === 'hidroponik'), 'nullable', 'numeric'],
+            'ph_air' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:14'],
+            'suhu_air' => ['sometimes', 'nullable', 'numeric'],
             'dosing_a_aktif' => ['sometimes', 'boolean'],
             'dosing_b_aktif' => ['sometimes', 'boolean'],
         ]);
@@ -90,7 +92,7 @@ class SensorDataController extends Controller
             // Header Kolom di file CSV
             fputcsv($file, [
                 'ID', 'Jenis Lahan', 'Suhu Tanah (°C)', 'Kelembapan (%)', 'pH Tanah', 'Status Pompa',
-                'TDS (PPM)', 'Suhu Air (°C)', 'Dosing A', 'Dosing B', 'Waktu Tercatat',
+                'TDS (PPM)', 'pH Air', 'Suhu Air (°C)', 'Dosing A', 'Dosing B', 'Waktu Tercatat',
             ]);
 
             // Masukkan data baris per baris dari database
@@ -105,6 +107,7 @@ class SensorDataController extends Controller
                     $sensor->ph_tanah,
                     $isHydro ? '-' : ($sensor->pompa_aktif ? 'Menyiram' : 'Mati / Standby'),
                     $sensor->tds_ppm,
+                    $sensor->ph_air,
                     $sensor->suhu_air,
                     $isHydro ? ($sensor->dosing_a_aktif ? 'Aktif' : 'Mati') : '-',
                     $isHydro ? ($sensor->dosing_b_aktif ? 'Aktif' : 'Mati') : '-',

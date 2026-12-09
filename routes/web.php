@@ -15,22 +15,10 @@ use App\Models\DosingLog;
 use App\Models\HydroponicSetting;
 use App\Models\SensorData;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return redirect()->route('login');
-});
-
-// Sementara: menerapkan migrasi kolom ph_air di production, dihapus setelah selesai.
-Route::get('/__maintenance/apply-ph-air/{token}', function (string $token) {
-    abort_unless($token === 'hs-20261209-c4f7b1e8', 404);
-
-    Artisan::call('migrate', ['--force' => true]);
-
-    return response()->json([
-        'output' => Artisan::output(),
-    ]);
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

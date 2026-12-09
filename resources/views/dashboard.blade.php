@@ -46,7 +46,7 @@
                     <div>
                         <div class="flex flex-wrap items-center gap-2">
                             <h2 class="text-sm font-semibold text-brandText"
-                                x-text="chartSensor === 'hidroponik' ? 'Tren Nutrisi & Suhu Air' : 'Tren Kelembapan & Suhu Tanah'"></h2>
+                                x-text="chartSensor === 'hidroponik' ? 'Tren Nutrisi & pH Air' : 'Tren Kelembapan & Suhu Tanah'"></h2>
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[9px] font-bold"
                                 :class="chartSensor === 'hidroponik' ? 'bg-green-50 text-brandGreen border-green-100' : 'bg-amber-50 text-amber-700 border-amber-100'">
                                 <span class="w-1.5 h-1.5 rounded-full" :class="chartSensor === 'hidroponik' ? 'bg-brandGreen' : 'bg-amber-500'"></span>
@@ -54,7 +54,7 @@
                             </span>
                         </div>
                         <p class="text-[11px] text-brandMuted mt-0.5"
-                            x-text="chartSensor === 'hidroponik' ? 'Data TDS dan suhu air dari sensor hidroponik.' : 'Data kelembapan dan suhu tanah dari sensor cocopeat.'"></p>
+                            x-text="chartSensor === 'hidroponik' ? 'Data TDS dan pH air dari sensor hidroponik.' : 'Data kelembapan dan suhu tanah dari sensor cocopeat.'"></p>
                     </div>
                     <div class="flex flex-col items-start sm:items-end gap-1.5">
                         <div class="inline-flex p-0.5 rounded-lg bg-brandBg border border-brandBorder">
@@ -108,8 +108,8 @@
                             <p id="val-tds" class="text-sm font-bold text-brandText mt-0.5">-- PPM</p>
                         </div>
                         <div class="rounded-lg bg-brandBg border border-brandBorder p-2.5">
-                            <p class="text-[9px] uppercase font-bold tracking-wider text-brandMuted">Suhu Air</p>
-                            <p id="val-water-temp" class="text-sm font-bold text-brandText mt-0.5">-- °C</p>
+                            <p class="text-[9px] uppercase font-bold tracking-wider text-brandMuted">pH Air</p>
+                            <p id="val-ph" class="text-sm font-bold text-brandText mt-0.5">-- pH</p>
                         </div>
                         <div class="rounded-lg bg-brandBg border border-brandBorder p-2.5">
                             <p class="text-[9px] uppercase font-bold tracking-wider text-brandMuted">Mode</p>
@@ -243,7 +243,7 @@
                             pointRadius: 2
                         },
                         {
-                            label: 'Suhu Air (°C)',
+                            label: 'pH Air',
                             data: [],
                             yAxisID: 'y1',
                             borderColor: '#DC2626',
@@ -275,7 +275,7 @@
                         },
                         y1: {
                             position: 'right',
-                            title: { display: true, text: '°C', font: { size: 10 } },
+                            title: { display: true, text: 'pH', font: { size: 10 } },
                             grid: { drawOnChartArea: false }
                         },
                         x: { grid: { display: false }, ticks: { font: { size: 10 } } }
@@ -296,7 +296,8 @@
                 first.label = isHydro ? 'TDS (PPM)' : 'Kelembapan (%)';
                 first.borderColor = isHydro ? '#153987' : '#2E6C31';
                 first.backgroundColor = isHydro ? 'rgba(21, 57, 135, 0.08)' : 'rgba(46, 108, 49, 0.10)';
-                second.label = isHydro ? 'Suhu Air (°C)' : 'Suhu Tanah (°C)';
+                second.label = isHydro ? 'pH Air' : 'Suhu Tanah (°C)';
+                hydroChart.options.scales.y1.title.text = isHydro ? 'pH' : '°C';
                 hydroChart.data.datasets[2].label = 'Setpoint';
                 hydroChart.data.datasets[2].hidden = !isHydro;
                 hydroChart.options.scales.y.title.text = isHydro ? 'PPM' : '%';
@@ -366,7 +367,7 @@
                     configureChartFor('hidroponik');
                     hydroChart.data.labels = data.series.labels;
                     hydroChart.data.datasets[0].data = data.series.tds;
-                    hydroChart.data.datasets[1].data = data.series.temp;
+                    hydroChart.data.datasets[1].data = data.series.ph;
                     hydroChart.data.datasets[2].data = data.series.labels.map(() => s.setpoint_ppm);
                     hydroChart.update();
                 }
@@ -381,7 +382,9 @@
 
                 if (sensor) {
                     document.getElementById('val-tds').innerText = `${Math.round(sensor.tds_ppm)} PPM`;
-                    document.getElementById('val-water-temp').innerText = `${Number(sensor.suhu_air).toFixed(1)}°C`;
+                    document.getElementById('val-ph').innerText = sensor.ph_air !== null && sensor.ph_air !== undefined
+                        ? Number(sensor.ph_air).toFixed(2)
+                        : '-- pH';
 
                     const badge = document.getElementById('tds-status');
                     if (sensor.tds_ppm < low) {

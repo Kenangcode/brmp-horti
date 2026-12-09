@@ -54,8 +54,8 @@
                     <p id="mon-hydro-tds" class="text-sm font-bold text-brandText mt-0.5">-- PPM</p>
                 </div>
                 <div class="rounded-lg bg-brandBg border border-brandBorder p-2.5">
-                    <p class="text-[9px] uppercase font-bold tracking-wider text-brandMuted">Suhu Air</p>
-                    <p id="mon-hydro-temp" class="text-sm font-bold text-brandText mt-0.5">-- °C</p>
+                    <p class="text-[9px] uppercase font-bold tracking-wider text-brandMuted">pH Air</p>
+                    <p id="mon-hydro-ph" class="text-sm font-bold text-brandText mt-0.5">-- pH</p>
                 </div>
                 <div class="rounded-lg bg-brandBg border border-brandBorder p-2.5">
                     <p class="text-[9px] uppercase font-bold tracking-wider text-brandMuted">Mode</p>
@@ -158,9 +158,7 @@
                         <div>
                             <dt class="text-[10px] uppercase tracking-wide text-brandMuted">Suhu</dt>
                             <dd class="text-xs font-semibold text-brandText whitespace-nowrap">
-                                {{ $isHydro
-                                    ? ($sensor->suhu_air !== null ? number_format($sensor->suhu_air, 1) . '°C' : '-')
-                                    : ($sensor->suhu_tanah !== null ? number_format($sensor->suhu_tanah, 1) . '°C' : '-') }}
+                                {{ $sensor->suhu_tanah !== null ? number_format($sensor->suhu_tanah, 1) . '°C' : '-' }}
                             </dd>
                         </div>
                         <div>
@@ -169,7 +167,9 @@
                         </div>
                         <div>
                             <dt class="text-[10px] uppercase tracking-wide text-brandMuted">pH</dt>
-                            <dd class="text-xs font-semibold text-brandText">{{ $isHydro ? '-' : ($sensor->ph_tanah ?? '-') }}</dd>
+                            <dd class="text-xs font-semibold text-brandText">{{ $isHydro
+                                ? ($sensor->ph_air !== null ? number_format($sensor->ph_air, 2) : '-')
+                                : ($sensor->ph_tanah ?? '-') }}</dd>
                         </div>
                         <div>
                             <dt class="text-[10px] uppercase tracking-wide text-brandMuted">TDS</dt>
@@ -222,14 +222,12 @@
                             </span>
                         </td>
                         <td class="px-3 py-2 text-right font-semibold text-brandText whitespace-nowrap">
-                            @if($isHydro)
-                                {{ $sensor->suhu_air !== null ? number_format($sensor->suhu_air, 1) . '°C' : '-' }}
-                            @else
-                                {{ $sensor->suhu_tanah !== null ? number_format($sensor->suhu_tanah, 1) . '°C' : '-' }}
-                            @endif
+                            {{ $sensor->suhu_tanah !== null ? number_format($sensor->suhu_tanah, 1) . '°C' : '-' }}
                         </td>
                         <td class="px-3 py-2 text-right text-brandText whitespace-nowrap">{{ $isHydro ? '-' : ($sensor->kelembapan_tanah !== null ? number_format($sensor->kelembapan_tanah, 0) . '%' : '-') }}</td>
-                        <td class="px-3 py-2 text-right text-brandText">{{ $isHydro ? '-' : ($sensor->ph_tanah ?? '-') }}</td>
+                        <td class="px-3 py-2 text-right text-brandText">{{ $isHydro
+                            ? ($sensor->ph_air !== null ? number_format($sensor->ph_air, 2) : '-')
+                            : ($sensor->ph_tanah ?? '-') }}</td>
                         <td class="px-3 py-2 text-right font-semibold text-brandText">{{ $isHydro ? ($sensor->tds_ppm !== null ? (int) round($sensor->tds_ppm) : '-') : '-' }}</td>
                         <td class="px-3 py-2">
                             @if($isHydro)
@@ -426,10 +424,12 @@
 
                     const setting = data.setting || {};
                     const tds = latest && latest.tds_ppm !== null ? Math.round(latest.tds_ppm) + ' PPM' : '-- PPM';
-                    const temp = latest && latest.suhu_air !== null ? Number(latest.suhu_air).toFixed(1) + '°C' : '--°C';
+                    const ph = latest && latest.ph_air !== null && latest.ph_air !== undefined
+                        ? Number(latest.ph_air).toFixed(2)
+                        : '-- pH';
 
                     setMonitorText('mon-hydro-tds', tds);
-                    setMonitorText('mon-hydro-temp', temp);
+                    setMonitorText('mon-hydro-ph', ph);
                     setMonitorText('mon-hydro-mode', setting.mode === 'manual' ? 'Manual' : 'Otomatis');
                     setMonitorText('mon-hydro-setpoint', setting.setpoint_ppm
                         ? 'Setpoint ' + setting.setpoint_ppm + ' ± ' + setting.hysteresis_ppm
