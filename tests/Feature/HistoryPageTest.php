@@ -32,6 +32,7 @@ class HistoryPageTest extends TestCase
             'suhu_tanah' => 28.1,
             'kelembapan_tanah' => 65,
             'ph_tanah' => 6.4,
+            'tds_ppm' => 850,
             'pompa_aktif' => false,
         ]);
 
@@ -56,6 +57,7 @@ class HistoryPageTest extends TestCase
             ->assertSee('Cocopeat')
             ->assertSee('1190')
             ->assertSee('6.35')
+            ->assertSee('850')
             ->assertSee('mon-hydro-ph', false)
             ->assertSee('Pump A aktif')
             ->assertSee('sm:hidden', false);
@@ -76,6 +78,7 @@ class HistoryPageTest extends TestCase
             ->assertSee('Status Alat &amp; Sensor', false)
             ->assertSee('mon-sensor-state', false)
             ->assertSee('mon-pump-a', false)
+            ->assertSee('mon-coco-tds', false)
             ->assertSee('mon-coco-schedule', false)
             ->assertSee('setMonitorType', false)
             ->assertSee('setInterval(loadMonitorStatus, 10000)', false);

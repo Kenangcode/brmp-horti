@@ -46,7 +46,7 @@
                     <div>
                         <div class="flex flex-wrap items-center gap-2">
                             <h2 class="text-sm font-semibold text-brandText"
-                                x-text="chartSensor === 'hidroponik' ? 'Tren Nutrisi & pH Air' : 'Tren Kelembapan & Suhu Tanah'"></h2>
+                                x-text="chartSensor === 'hidroponik' ? 'Tren Nutrisi & pH Air' : 'Tren Kelembapan & TDS Tanah'"></h2>
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[9px] font-bold"
                                 :class="chartSensor === 'hidroponik' ? 'bg-green-50 text-brandGreen border-green-100' : 'bg-amber-50 text-amber-700 border-amber-100'">
                                 <span class="w-1.5 h-1.5 rounded-full" :class="chartSensor === 'hidroponik' ? 'bg-brandGreen' : 'bg-amber-500'"></span>
@@ -54,7 +54,7 @@
                             </span>
                         </div>
                         <p class="text-[11px] text-brandMuted mt-0.5"
-                            x-text="chartSensor === 'hidroponik' ? 'Data TDS dan pH air dari sensor hidroponik.' : 'Data kelembapan dan suhu tanah dari sensor cocopeat.'"></p>
+                            x-text="chartSensor === 'hidroponik' ? 'Data TDS dan pH air dari sensor hidroponik.' : 'Data kelembapan dan TDS tanah dari sensor cocopeat.'"></p>
                     </div>
                     <div class="flex flex-col items-start sm:items-end gap-1.5">
                         <div class="inline-flex p-0.5 rounded-lg bg-brandBg border border-brandBorder">
@@ -145,8 +145,8 @@
                             <p id="coco-val-moisture" class="text-sm font-bold text-brandText mt-0.5">{{ $latestCocopeat?->kelembapan_tanah !== null ? number_format((float) $latestCocopeat->kelembapan_tanah, 0).'%' : '--%' }}</p>
                         </div>
                         <div class="rounded-lg bg-amber-50/60 border border-amber-100 p-2.5">
-                            <p class="text-[9px] uppercase font-bold tracking-wider text-brandMuted">Suhu Tanah</p>
-                            <p id="coco-val-temp" class="text-sm font-bold text-brandText mt-0.5">{{ $latestCocopeat?->suhu_tanah !== null ? number_format((float) $latestCocopeat->suhu_tanah, 1).'°C' : '--°C' }}</p>
+                            <p class="text-[9px] uppercase font-bold tracking-wider text-brandMuted">TDS</p>
+                            <p id="coco-val-tds" class="text-sm font-bold text-brandText mt-0.5">{{ $latestCocopeat?->tds_ppm !== null ? (int) round((float) $latestCocopeat->tds_ppm).' PPM' : '-- PPM' }}</p>
                         </div>
                         <div class="rounded-lg bg-amber-50/60 border border-amber-100 p-2.5">
                             <p class="text-[9px] uppercase font-bold tracking-wider text-brandMuted">Mode</p>
@@ -296,8 +296,8 @@
                 first.label = isHydro ? 'TDS (PPM)' : 'Kelembapan (%)';
                 first.borderColor = isHydro ? '#153987' : '#2E6C31';
                 first.backgroundColor = isHydro ? 'rgba(21, 57, 135, 0.08)' : 'rgba(46, 108, 49, 0.10)';
-                second.label = isHydro ? 'pH Air' : 'Suhu Tanah (°C)';
-                hydroChart.options.scales.y1.title.text = isHydro ? 'pH' : '°C';
+                second.label = isHydro ? 'pH Air' : 'TDS (PPM)';
+                hydroChart.options.scales.y1.title.text = isHydro ? 'pH' : 'PPM';
                 hydroChart.data.datasets[2].label = 'Setpoint';
                 hydroChart.data.datasets[2].hidden = !isHydro;
                 hydroChart.options.scales.y.title.text = isHydro ? 'PPM' : '%';
@@ -414,7 +414,7 @@
                     configureChartFor('cocopeat');
                     hydroChart.data.labels = data.series.labels;
                     hydroChart.data.datasets[0].data = data.series.moisture;
-                    hydroChart.data.datasets[1].data = data.series.temp;
+                    hydroChart.data.datasets[1].data = data.series.tds;
                     hydroChart.data.datasets[2].data = [];
                     hydroChart.update();
                 }
@@ -427,15 +427,15 @@
                 document.getElementById('coco-schedule').innerText = s.schedule_summary || 'Belum diatur';
 
                 const moisture = document.getElementById('coco-val-moisture');
-                const temp = document.getElementById('coco-val-temp');
+                const tds = document.getElementById('coco-val-tds');
                 const cocoStatus = document.getElementById('coco-sensor-status');
 
                 if (sensor) {
                     moisture.innerText = sensor.kelembapan_tanah !== null ? `${Math.round(sensor.kelembapan_tanah)}%` : '--%';
-                    temp.innerText = sensor.suhu_tanah !== null ? `${Number(sensor.suhu_tanah).toFixed(1)}°C` : '--°C';
+                    tds.innerText = sensor.tds_ppm !== null && sensor.tds_ppm !== undefined ? `${Math.round(sensor.tds_ppm)} PPM` : '-- PPM';
                 } else {
                     moisture.innerText = '--%';
-                    temp.innerText = '--°C';
+                    tds.innerText = '-- PPM';
                 }
 
                 if (cocoStatus) {

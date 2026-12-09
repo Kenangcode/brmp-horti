@@ -16,6 +16,8 @@ class SensorDataController extends Controller
      * Tanpa field `type` data dianggap sensor tanah (cocopeat) agar perangkat lama tetap kompatibel.
      * type=hidroponik mewajibkan tds_ppm; ph_air dan suhu_air bersifat opsional
      * (rangkaian hidroponik memakai sensor pH dan TDS).
+     * type=cocopeat mewajibkan kelembapan, pH tanah, dan status pompa; tds_ppm menggantikan suhu_tanah
+     * sehingga suhu_tanah tidak lagi wajib.
      */
     public function store(Request $request)
     {
@@ -24,7 +26,7 @@ class SensorDataController extends Controller
         // Validasi format data yang dikirim ESP32
         $validated = $request->validate([
             'type' => ['sometimes', Rule::in(['hidroponik', 'cocopeat'])],
-            'suhu_tanah' => [Rule::requiredIf($type === 'cocopeat'), 'nullable', 'numeric'],
+            'suhu_tanah' => ['sometimes', 'nullable', 'numeric'],
             'kelembapan_tanah' => [Rule::requiredIf($type === 'cocopeat'), 'nullable', 'numeric'],
             'ph_tanah' => [Rule::requiredIf($type === 'cocopeat'), 'nullable', 'numeric'],
             'pompa_aktif' => [Rule::requiredIf($type === 'cocopeat'), 'nullable', 'boolean'],

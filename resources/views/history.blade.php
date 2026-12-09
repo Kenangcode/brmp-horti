@@ -81,8 +81,8 @@
                     <p id="mon-coco-moisture" class="text-sm font-bold text-brandText mt-0.5">--%</p>
                 </div>
                 <div class="rounded-lg bg-amber-50/60 border border-amber-100 p-2.5">
-                    <p class="text-[9px] uppercase font-bold tracking-wider text-brandMuted">Suhu Tanah</p>
-                    <p id="mon-coco-temp" class="text-sm font-bold text-brandText mt-0.5">--°C</p>
+                    <p class="text-[9px] uppercase font-bold tracking-wider text-brandMuted">TDS</p>
+                    <p id="mon-coco-tds" class="text-sm font-bold text-brandText mt-0.5">-- PPM</p>
                 </div>
                 <div class="rounded-lg bg-amber-50/60 border border-amber-100 p-2.5">
                     <p class="text-[9px] uppercase font-bold tracking-wider text-brandMuted">Mode</p>
@@ -154,13 +154,7 @@
                             {{ $isHydro ? 'Hidroponik' : 'Cocopeat' }}
                         </span>
                     </div>
-                    <dl class="grid grid-cols-4 gap-1.5 mt-2">
-                        <div>
-                            <dt class="text-[10px] uppercase tracking-wide text-brandMuted">Suhu</dt>
-                            <dd class="text-xs font-semibold text-brandText whitespace-nowrap">
-                                {{ $sensor->suhu_tanah !== null ? number_format($sensor->suhu_tanah, 1) . '°C' : '-' }}
-                            </dd>
-                        </div>
+                    <dl class="grid grid-cols-3 gap-1.5 mt-2">
                         <div>
                             <dt class="text-[10px] uppercase tracking-wide text-brandMuted">RH</dt>
                             <dd class="text-xs font-semibold text-brandText whitespace-nowrap">{{ $isHydro ? '-' : ($sensor->kelembapan_tanah !== null ? number_format($sensor->kelembapan_tanah, 0) . '%' : '-') }}</dd>
@@ -173,7 +167,7 @@
                         </div>
                         <div>
                             <dt class="text-[10px] uppercase tracking-wide text-brandMuted">TDS</dt>
-                            <dd class="text-xs font-semibold text-brandText">{{ $isHydro ? ($sensor->tds_ppm !== null ? (int) round($sensor->tds_ppm) : '-') : '-' }}</dd>
+                            <dd class="text-xs font-semibold text-brandText">{{ $sensor->tds_ppm !== null ? (int) round($sensor->tds_ppm) : '-' }}</dd>
                         </div>
                     </dl>
                     @if($isHydro)
@@ -200,7 +194,6 @@
                         <tr>
                             <th scope="col" class="px-3 py-2.5 font-semibold">Waktu</th>
                             <th scope="col" class="px-3 py-2.5 font-semibold">Lahan</th>
-                            <th scope="col" class="px-3 py-2.5 font-semibold text-right">Suhu (°C)</th>
                             <th scope="col" class="px-3 py-2.5 font-semibold text-right">RH (%)</th>
                             <th scope="col" class="px-3 py-2.5 font-semibold text-right">pH</th>
                             <th scope="col" class="px-3 py-2.5 font-semibold text-right">TDS (PPM)</th>
@@ -221,14 +214,11 @@
                                 {{ $isHydro ? 'Hidroponik' : 'Cocopeat' }}
                             </span>
                         </td>
-                        <td class="px-3 py-2 text-right font-semibold text-brandText whitespace-nowrap">
-                            {{ $sensor->suhu_tanah !== null ? number_format($sensor->suhu_tanah, 1) . '°C' : '-' }}
-                        </td>
                         <td class="px-3 py-2 text-right text-brandText whitespace-nowrap">{{ $isHydro ? '-' : ($sensor->kelembapan_tanah !== null ? number_format($sensor->kelembapan_tanah, 0) . '%' : '-') }}</td>
                         <td class="px-3 py-2 text-right text-brandText">{{ $isHydro
                             ? ($sensor->ph_air !== null ? number_format($sensor->ph_air, 2) : '-')
                             : ($sensor->ph_tanah ?? '-') }}</td>
-                        <td class="px-3 py-2 text-right font-semibold text-brandText">{{ $isHydro ? ($sensor->tds_ppm !== null ? (int) round($sensor->tds_ppm) : '-') : '-' }}</td>
+                        <td class="px-3 py-2 text-right font-semibold text-brandText">{{ $sensor->tds_ppm !== null ? (int) round($sensor->tds_ppm) : '-' }}</td>
                         <td class="px-3 py-2">
                             @if($isHydro)
                             <div class="flex items-center gap-2">
@@ -246,7 +236,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="7" class="px-3 py-8 text-center text-brandMuted">
+                        <td colspan="6" class="px-3 py-8 text-center text-brandMuted">
                             <i class="fa-solid fa-database mr-1"></i> Belum ada data sensor yang tersimpan.
                         </td>
                     </tr>
@@ -412,10 +402,12 @@
                     if (type === 'cocopeat') {
                         const setting = data.setting || {};
                         const moisture = latest && latest.kelembapan_tanah !== null ? Math.round(latest.kelembapan_tanah) + '%' : '--%';
-                        const temp = latest && latest.suhu_tanah !== null ? Number(latest.suhu_tanah).toFixed(1) + '°C' : '--°C';
+                        const tds = latest && latest.tds_ppm !== null && latest.tds_ppm !== undefined
+                            ? Math.round(latest.tds_ppm) + ' PPM'
+                            : '-- PPM';
 
                         setMonitorText('mon-coco-moisture', moisture);
-                        setMonitorText('mon-coco-temp', temp);
+                        setMonitorText('mon-coco-tds', tds);
                         setMonitorText('mon-coco-mode', setting.mode === 'manual' ? 'Manual' : 'Otomatis');
                         setMonitorText('mon-coco-pump', setting.pump_manual_state === 'on' ? 'ON (manual)' : 'Standby');
                         setMonitorText('mon-coco-schedule', setting.schedule_summary || 'Belum diatur');

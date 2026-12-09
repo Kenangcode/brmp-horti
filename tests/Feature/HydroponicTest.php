@@ -58,6 +58,23 @@ class HydroponicTest extends TestCase
             ->assertJsonValidationErrors(['tds_ppm']);
     }
 
+    public function test_cocopeat_reading_without_soil_temperature_is_accepted(): void
+    {
+        $this->postJson('/api/sensor/store', [
+            'type' => 'cocopeat',
+            'kelembapan_tanah' => 62,
+            'ph_tanah' => 6.4,
+            'tds_ppm' => 850,
+            'pompa_aktif' => false,
+        ], $this->iotHeaders())->assertCreated();
+
+        $this->assertDatabaseHas('sensor_data', [
+            'type' => 'cocopeat',
+            'tds_ppm' => 850,
+            'suhu_tanah' => null,
+        ]);
+    }
+
     public function test_legacy_soil_payload_still_works_as_cocopeat(): void
     {
         $this->postJson('/api/sensor/store', [
