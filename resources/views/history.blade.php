@@ -1,10 +1,10 @@
 <x-brmp-layout>
-    <x-slot:title>Riwayat Sensor - HortiSync</x-slot:title>
+    <x-slot:title>Monitor & Riwayat - HortiSync</x-slot:title>
     
     <div class="mb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
         <div>
-            <h1 class="text-2xl md:text-3xl font-bold text-brandText tracking-tight">Riwayat Pembacaan Sensor</h1>
-            <p class="text-brandMuted mt-1 text-sm">Pembacaan sensor dan riwayat dosing nutrisi dalam satu tampilan tab.</p>
+            <h1 class="text-2xl md:text-3xl font-bold text-brandText tracking-tight">Monitor & Riwayat</h1>
+            <p class="text-brandMuted mt-1 text-sm">Status alat &amp; sensor terkini, pembacaan sensor, dan riwayat dosing nutrisi dalam satu halaman.</p>
         </div>
         
         <!-- Action Buttons -->
@@ -24,6 +24,88 @@
             </a>
             @endif
         </form>
+    </div>
+
+    @php($initialMonitor = request('type') === 'cocopeat' ? 'cocopeat' : 'hidroponik')
+
+    <!-- STATUS ALAT & SENSOR (live, ringan) -->
+    <div class="modern-card p-4 sm:p-5 mb-4" x-data="{ statusSensor: '{{ $initialMonitor }}' }">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+            <div>
+                <h2 class="text-sm font-semibold text-brandText">Status Alat &amp; Sensor</h2>
+                <p class="text-[11px] text-brandMuted mt-0.5">Kondisi terkini sensor dan aktuator. Diperbarui otomatis setiap 10 detik tanpa memuat ulang tabel.</p>
+            </div>
+            <span id="mon-sensor-state" class="inline-flex px-2 py-0.5 rounded-full bg-gray-100 text-brandMuted border border-gray-200 text-[9px] font-bold">Menunggu data</span>
+        </div>
+
+        <div class="inline-flex p-0.5 rounded-lg bg-brandBg border border-brandBorder mb-3">
+            <button type="button" @click="statusSensor = 'hidroponik'; setMonitorType('hidroponik')"
+                :class="statusSensor === 'hidroponik' ? 'bg-brandGreen text-white shadow-sm' : 'text-brandMuted hover:text-brandText'"
+                class="px-2.5 py-1 rounded-md text-[10px] font-semibold transition">Hidroponik</button>
+            <button type="button" @click="statusSensor = 'cocopeat'; setMonitorType('cocopeat')"
+                :class="statusSensor === 'cocopeat' ? 'bg-amber-500 text-white shadow-sm' : 'text-brandMuted hover:text-brandText'"
+                class="px-2.5 py-1 rounded-md text-[10px] font-semibold transition">Cocopeat</button>
+        </div>
+
+        <div x-show="statusSensor === 'hidroponik'">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                <div class="rounded-lg bg-brandBg border border-brandBorder p-2.5">
+                    <p class="text-[9px] uppercase font-bold tracking-wider text-brandMuted">TDS</p>
+                    <p id="mon-hydro-tds" class="text-sm font-bold text-brandText mt-0.5">-- PPM</p>
+                </div>
+                <div class="rounded-lg bg-brandBg border border-brandBorder p-2.5">
+                    <p class="text-[9px] uppercase font-bold tracking-wider text-brandMuted">Suhu Air</p>
+                    <p id="mon-hydro-temp" class="text-sm font-bold text-brandText mt-0.5">-- °C</p>
+                </div>
+                <div class="rounded-lg bg-brandBg border border-brandBorder p-2.5">
+                    <p class="text-[9px] uppercase font-bold tracking-wider text-brandMuted">Mode</p>
+                    <p id="mon-hydro-mode" class="text-xs font-semibold text-brandText mt-0.5">-</p>
+                </div>
+                <div class="rounded-lg bg-brandBg border border-brandBorder p-2.5">
+                    <p class="text-[9px] uppercase font-bold tracking-wider text-brandMuted">Target</p>
+                    <p id="mon-hydro-setpoint" class="text-xs font-semibold text-brandText mt-0.5">-</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                <span id="mon-pump-a" class="px-2 py-1 rounded text-[10px] font-bold border bg-gray-100 text-brandMuted border-gray-200">Pump A: Standby</span>
+                <span id="mon-pump-b" class="px-2 py-1 rounded text-[10px] font-bold border bg-gray-100 text-brandMuted border-gray-200">Pump B: Standby</span>
+                <a href="{{ route('control') }}" class="ml-auto text-[10px] font-semibold text-brandGreen hover:underline">Pusat Kontrol</a>
+            </div>
+        </div>
+
+        <div x-show="statusSensor === 'cocopeat'" x-cloak>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                <div class="rounded-lg bg-amber-50/60 border border-amber-100 p-2.5">
+                    <p class="text-[9px] uppercase font-bold tracking-wider text-brandMuted">Kelembapan Tanah</p>
+                    <p id="mon-coco-moisture" class="text-sm font-bold text-brandText mt-0.5">--%</p>
+                </div>
+                <div class="rounded-lg bg-amber-50/60 border border-amber-100 p-2.5">
+                    <p class="text-[9px] uppercase font-bold tracking-wider text-brandMuted">Suhu Tanah</p>
+                    <p id="mon-coco-temp" class="text-sm font-bold text-brandText mt-0.5">--°C</p>
+                </div>
+                <div class="rounded-lg bg-amber-50/60 border border-amber-100 p-2.5">
+                    <p class="text-[9px] uppercase font-bold tracking-wider text-brandMuted">Mode</p>
+                    <p id="mon-coco-mode" class="text-xs font-semibold text-brandText mt-0.5">-</p>
+                </div>
+                <div class="rounded-lg bg-amber-50/60 border border-amber-100 p-2.5">
+                    <p class="text-[9px] uppercase font-bold tracking-wider text-brandMuted">Pompa</p>
+                    <p id="mon-coco-pump" class="text-xs font-semibold text-brandText mt-0.5">-</p>
+                </div>
+            </div>
+
+            <div class="mt-2 rounded-lg bg-brandBg border border-brandBorder p-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <p class="text-[9px] uppercase font-bold tracking-wider text-brandMuted">Jadwal Penyiraman</p>
+                    <a href="{{ route('control') }}" class="text-[10px] font-semibold text-brandGreen hover:underline">Pusat Kontrol</a>
+                </div>
+                <p id="mon-coco-schedule" class="text-[11px] font-semibold text-brandText mt-0.5">-</p>
+            </div>
+        </div>
+
+        <div class="mt-3 pt-3 border-t border-brandBorder">
+            <p class="text-[10px] text-brandMuted">Pembacaan terakhir: <span id="mon-last-read" class="font-semibold text-brandText">-</span></p>
+        </div>
     </div>
 
     @php($showDosing = request('type') !== 'cocopeat')
@@ -279,5 +361,121 @@
         </div>
         @endif
     </div>
+
+    <x-slot:scripts>
+        <script>
+            (function () {
+                let monitorType = @json($initialMonitor);
+                let monitorTimer = null;
+
+                function monitorEl(id) {
+                    return document.getElementById(id);
+                }
+
+                function setMonitorText(id, value) {
+                    const el = monitorEl(id);
+                    if (el) el.innerText = value;
+                }
+
+                function setSensorState(hasData, online) {
+                    const badge = monitorEl('mon-sensor-state');
+                    if (!badge) return;
+
+                    badge.innerText = !hasData ? 'Belum ada data' : (online ? 'Sensor Online' : 'Sensor Offline');
+                    badge.className = 'inline-flex px-2 py-0.5 rounded-full text-[9px] font-bold border ' + (!hasData
+                        ? 'bg-gray-100 text-brandMuted border-gray-200'
+                        : (online ? 'bg-green-50 text-brandGreen border-green-100' : 'bg-red-50 text-brandAlert border-red-100'));
+                }
+
+                function setPumpChip(id, active, label) {
+                    const el = monitorEl(id);
+                    if (!el) return;
+
+                    el.innerText = label + ': ' + (active ? 'Aktif' : 'Standby');
+                    el.className = 'px-2 py-1 rounded text-[10px] font-bold border ' + (active
+                        ? 'bg-blue-50 text-brandBlue border-blue-100 animate-pulse'
+                        : 'bg-gray-100 text-brandMuted border-gray-200');
+                }
+
+                function renderMonitorStatus(type, data) {
+                    const latest = data ? data.latest : null;
+                    const online = !!latest && (Date.now() - new Date(latest.created_at).getTime()) < 120000;
+
+                    setSensorState(!!latest, online);
+                    setMonitorText('mon-last-read', latest
+                        ? new Date(latest.created_at).toLocaleString('id-ID', {
+                            day: '2-digit', month: 'short', year: 'numeric',
+                            hour: '2-digit', minute: '2-digit', second: '2-digit',
+                        }) + ' WIB'
+                        : '-');
+
+                    if (!data) return;
+
+                    if (type === 'cocopeat') {
+                        const setting = data.setting || {};
+                        const moisture = latest && latest.kelembapan_tanah !== null ? Math.round(latest.kelembapan_tanah) + '%' : '--%';
+                        const temp = latest && latest.suhu_tanah !== null ? Number(latest.suhu_tanah).toFixed(1) + '°C' : '--°C';
+
+                        setMonitorText('mon-coco-moisture', moisture);
+                        setMonitorText('mon-coco-temp', temp);
+                        setMonitorText('mon-coco-mode', setting.mode === 'manual' ? 'Manual' : 'Otomatis');
+                        setMonitorText('mon-coco-pump', setting.pump_manual_state === 'on' ? 'ON (manual)' : 'Standby');
+                        setMonitorText('mon-coco-schedule', setting.schedule_summary || 'Belum diatur');
+                        return;
+                    }
+
+                    const setting = data.setting || {};
+                    const tds = latest && latest.tds_ppm !== null ? Math.round(latest.tds_ppm) + ' PPM' : '-- PPM';
+                    const temp = latest && latest.suhu_air !== null ? Number(latest.suhu_air).toFixed(1) + '°C' : '--°C';
+
+                    setMonitorText('mon-hydro-tds', tds);
+                    setMonitorText('mon-hydro-temp', temp);
+                    setMonitorText('mon-hydro-mode', setting.mode === 'manual' ? 'Manual' : 'Otomatis');
+                    setMonitorText('mon-hydro-setpoint', setting.setpoint_ppm
+                        ? 'Setpoint ' + setting.setpoint_ppm + ' ± ' + setting.hysteresis_ppm
+                        : '-');
+                    setPumpChip('mon-pump-a', !!(latest && latest.dosing_a_aktif), 'Pump A');
+                    setPumpChip('mon-pump-b', !!(latest && latest.dosing_b_aktif), 'Pump B');
+                }
+
+                async function loadMonitorStatus() {
+                    const type = monitorType;
+                    const url = type === 'cocopeat'
+                        ? @json(route('cocopeat.status'))
+                        : @json(route('hydroponic.status'));
+
+                    try {
+                        const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                        if (!response.ok) throw new Error(response.status);
+
+                        renderMonitorStatus(type, await response.json());
+                    } catch (error) {
+                        renderMonitorStatus(type, null);
+                    }
+                }
+
+                window.setMonitorType = function (type) {
+                    monitorType = type;
+                    loadMonitorStatus();
+                };
+
+                document.addEventListener('DOMContentLoaded', function () {
+                    loadMonitorStatus();
+                    monitorTimer = setInterval(loadMonitorStatus, 10000);
+
+                    // Hemat request saat tab tidak aktif.
+                    document.addEventListener('visibilitychange', function () {
+                        if (document.hidden) {
+                            clearInterval(monitorTimer);
+                            monitorTimer = null;
+                        } else if (!monitorTimer) {
+                            loadMonitorStatus();
+                            monitorTimer = setInterval(loadMonitorStatus, 10000);
+                        }
+                    });
+                });
+            })();
+        </script>
+    </x-slot:scripts>
 
 </x-brmp-layout>

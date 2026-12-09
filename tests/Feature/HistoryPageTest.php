@@ -47,6 +47,8 @@ class HistoryPageTest extends TestCase
         $this->actingAs($user)
             ->get('/history')
             ->assertOk()
+            ->assertSee('Monitor & Riwayat')
+            ->assertSee('Status Alat & Sensor')
             ->assertSee('Data Sensor')
             ->assertSee('Dosing Nutrisi')
             ->assertSee('Hidroponik')
@@ -59,6 +61,21 @@ class HistoryPageTest extends TestCase
             ->get('/history?type=cocopeat')
             ->assertOk()
             ->assertDontSee('Dosing Nutrisi');
+    }
+
+    public function test_history_page_includes_live_monitor_panel(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get('/history?type=cocopeat')
+            ->assertOk()
+            ->assertSee('Status Alat &amp; Sensor', false)
+            ->assertSee('mon-sensor-state', false)
+            ->assertSee('mon-pump-a', false)
+            ->assertSee('mon-coco-schedule', false)
+            ->assertSee('setMonitorType', false)
+            ->assertSee('setInterval(loadMonitorStatus, 10000)', false);
     }
 
     public function test_history_pagination_uses_light_gray_theme(): void

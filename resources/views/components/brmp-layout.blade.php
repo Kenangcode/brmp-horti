@@ -42,7 +42,7 @@
                 <i class="fa-solid fa-sliders w-5"></i> Pusat Kontrol
             </a>
             <a href="{{ route('history') }}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium transition {{ request()->routeIs('history') ? 'bg-white/20 text-white border border-white/30 shadow-sm' : 'text-white/80 hover:text-white hover:bg-white/10' }}">
-                <i class="fa-solid fa-clock-rotate-left w-5"></i> Riwayat Sensor
+                <i class="fa-solid fa-clock-rotate-left w-5"></i> Monitor &amp; Riwayat
             </a>
 
             <p class="px-2 pt-4 text-xs font-semibold text-white/60 uppercase tracking-wider mb-2">Aktivitas</p>
