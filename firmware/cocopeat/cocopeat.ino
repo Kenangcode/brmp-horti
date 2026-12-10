@@ -53,6 +53,11 @@ static const uint8_t RELAY_VALVE = 25;
 static const uint8_t RELAY_DOSE_A = 26;
 static const uint8_t RELAY_DOSE_B = 27;
 
+// Modul relay: 1 = active-LOW (LOW = pompa NYALA), 0 = active-HIGH (HIGH = NYALA).
+// Patokan: saat boot pompa harus MATI. Kalau justru nyala terus sejak boot,
+// modul relay-mu active-HIGH -> ubah jadi 0.
+#define RELAY_ACTIVE_LOW 1
+
 // Kalibrasi soil: ganti dengan hasil ukur probe masing-masing.
 static const int SOIL_RAW_DRY[3] = {3000, 3000, 3000};
 static const int SOIL_RAW_WET[3] = {1500, 1500, 1500};
@@ -115,15 +120,20 @@ uint32_t lastWifiTryMs = 0;
 
 // Penanda agar satu jadwal tidak terpicu berulang kali.
 uint32_t lastIrrigationEpoch = 0;
+String lastConfigSignature = "";   // agar log [CONFIG] hanya muncul saat berubah
 
 // ==================== Helper umum ====================
 String apiBase() {
   return String(SERVER_BASE_URL);
 }
 
-// Semua relay di rangkaian ini active-LOW: LOW = ON.
+// Level pin untuk relay: sesuaikan dengan modul relay yang dipakai.
 void setRelay(uint8_t pin, bool on) {
+#if RELAY_ACTIVE_LOW
   digitalWrite(pin, on ? LOW : HIGH);
+#else
+  digitalWrite(pin, on ? HIGH : LOW);
+#endif
 }
 
 bool beginRequest(HTTPClient &http, const String &path) {
@@ -369,6 +379,15 @@ void terapkanKonfigurasi(JsonVariant data) {
   if (scheduleDurationSec > MAX_WATER_SECONDS) scheduleDurationSec = MAX_WATER_SECONDS;
   if (thresholdHumidity < 0) thresholdHumidity = 0;
   if (thresholdHumidity > 100) thresholdHumidity = 100;
+
+  // Log hanya saat berubah, supaya Serial tidak banjir tiap 5 detik.
+  const String signature = cocoMode + "/" + String(cocoRunning ? 1 : 0) + "/" + pumpManual;
+  if (signature != lastConfigSignature) {
+    lastConfigSignature = signature;
+    Serial.printf("[CONFIG] mode=%s is_running=%d pompa_manual=%s ambang=%d%% durasi=%d dtk\n",
+                  cocoMode.c_str(), cocoRunning ? 1 : 0, pumpManual.c_str(),
+                  thresholdHumidity, scheduleDurationSec);
+  }
 }
 
 void pollingConfig() {
@@ -550,6 +569,50 @@ void maybeAutoControl() {
   }
 }
 
+// ==================== Perintah Serial untuk uji hardware ====================
+// "P3000" -> buka solenoid 3 detik (tanpa lewat web)
+// "POFF"  -> tutup solenoid
+// Berguna untuk memisahkan masalah rangkaian dari masalah server/WiFi.
+char serialBuf[16];
+uint8_t serialLen = 0;
+
+void serviceSerial() {
+  while (Serial.available()) {
+    const char c = (char)Serial.read();
+
+    if (c == '\r') continue;
+
+    if (c != '\n') {
+      if (serialLen < sizeof(serialBuf) - 1) serialBuf[serialLen++] = c;
+      continue;
+    }
+
+    serialBuf[serialLen] = '\0';
+
+    if (serialLen >= 2) {
+      if (strcasecmp(serialBuf, "POFF") == 0) {
+        valveLockoutUntilMs = 0;   // uji manual: abaikan jeda aman
+        setRelay(RELAY_VALVE, false);
+        valveOpen = false;
+        valveCloseAtMs = 0;
+        Serial.printf("[UJI] POFF -> GPIO%d=%d (pompa harus MATI)\n",
+                      RELAY_VALVE, digitalRead(RELAY_VALVE));
+      } else if (toupper(serialBuf[0]) == 'P') {
+        unsigned long ms = strtoul(serialBuf + 1, nullptr, 10);
+        if (ms == 0) ms = 3000;
+        if (ms > 60000) ms = 60000;
+
+        valveLockoutUntilMs = 0;   // uji manual: abaikan jeda aman
+        openValve((uint32_t)ms, "uji serial");
+        Serial.printf("[UJI] P%lu -> GPIO%d=%d (pompa harus NYALA %lu ms)\n",
+                      ms, RELAY_VALVE, digitalRead(RELAY_VALVE), ms);
+      }
+    }
+
+    serialLen = 0;
+  }
+}
+
 // ==================== Sampling sensor ====================
 void bacaSensor() {
   tdsRaw = analogRead(TDS_PIN);
@@ -574,12 +637,13 @@ void bacaSensor() {
 }
 
 void cetakStatusSerial() {
-  Serial.printf("[STATUS] WiFi=%s RTC=%s DB=%s mode=%s run=%d pompa=%s kelembapan=%d%% ambang=%d%%\n",
+  Serial.printf("[STATUS] WiFi=%s RTC=%s DB=%s mode=%s run=%d pompa=%s GPIO%d=%d kelembapan=%d%% ambang=%d%%\n",
                 WiFi.status() == WL_CONNECTED ? "OK" : "OFF",
                 rtcOK ? "OK" : "ERR",
                 databaseConnected ? "OK" : "GAGAL",
                 cocoMode.c_str(), cocoRunning ? 1 : 0,
                 valveOpen ? "ON" : "OFF",
+                RELAY_VALVE, digitalRead(RELAY_VALVE),
                 soilMinPct, thresholdHumidity);
 
   Serial.printf("[SENSOR] TDS raw=%d ppm=%.0f | Soil1 raw=%d %d%% | Soil2 raw=%d %d%% | Soil3 raw=%d %d%%\n",
@@ -612,12 +676,18 @@ void connectWiFi() {
 }
 
 // ==================== Setup ====================
-// Tulis level HIGH lebih dulu agar relay tidak "klik" saat pin menjadi OUTPUT.
+// Tulis level OFF lebih dulu agar relay tidak "klik" saat pin menjadi OUTPUT.
 void initRelay(uint8_t pin) {
-  digitalWrite(pin, HIGH);
+#if RELAY_ACTIVE_LOW
+  const uint8_t offLevel = HIGH;
+#else
+  const uint8_t offLevel = LOW;
+#endif
+  digitalWrite(pin, offLevel);
   pinMode(pin, OUTPUT);
-  digitalWrite(pin, HIGH);
+  digitalWrite(pin, offLevel);
 }
+
 
 void setup() {
   Serial.begin(115200);
@@ -665,6 +735,9 @@ void setup() {
 // ==================== Loop ====================
 void loop() {
   const uint32_t nowMs = millis();
+
+  // 0) Perintah uji dari Serial (P3000 / POFF).
+  serviceSerial();
 
   // 1) Pompa: tutup tepat waktu lebih dulu, baru tentukan aksi berikutnya.
   serviceValve();
