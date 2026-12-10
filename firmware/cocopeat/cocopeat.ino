@@ -17,6 +17,7 @@
 #include <Wire.h>
 #include <RTClib.h>
 #include <WiFi.h>
+#include <WiFiClientSecure.h>   // wajib untuk ESP32: WiFi.h tidak menyertakannya
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 
@@ -154,7 +155,7 @@ int soilPercentFromRaw(uint8_t index, int raw) {
 }
 
 uint32_t nowEpoch() {
-  return rtcOK ? (uint32_t)rtc.now().uniqTime() : (millis() / 1000UL);
+  return rtcOK ? (uint32_t)rtc.now().unixtime() : (millis() / 1000UL);
 }
 
 bool valveBusy() {
