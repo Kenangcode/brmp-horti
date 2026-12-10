@@ -94,3 +94,20 @@ tepat waktu dan data tetap terkirim selama pompa menyala.
 | Baca sensor | 1 detik |
 | Kirim data | 10 detik |
 | Polling konfigurasi | 5 detik |
+| Sinkron jam RTC (NTP) | 24 jam sekali |
+
+## Perintah Serial Monitor (115200)
+
+Untuk menguji tanpa web:
+
+| Ketik | Fungsi |
+| ----- | ------ |
+| `P3000` | buka solenoid 3 detik |
+| `POFF` | tutup solenoid |
+| `T` | sinkron ulang jam RTC dari NTP |
+| `TR` | cetak jam RTC sekarang |
+
+Jam RTC diisi dari NTP (`pool.ntp.org`, zona WIB UTC+7). Waktu kompilasi
+(`__DATE__`/`__TIME__`) hanya dipakai sebagai cadangan bila NTP gagal —
+itu sebabnya jam bisa meleset beberapa menit kalau mengandalkannya.
+

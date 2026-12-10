@@ -569,6 +569,59 @@ void maybeAutoControl() {
   }
 }
 
+// ==================== Sinkronisasi jam dari internet (NTP) ====================
+// WIB = UTC+7. Ubah kalau zona waktumu berbeda.
+static const long TZ_OFFSET_SECONDS = 7L * 3600L;
+static const uint32_t NTP_RESYNC_INTERVAL_MS = 24UL * 60UL * 60UL * 1000UL;  // sinkron tiap 24 jam
+static const uint32_t NTP_RETRY_MS = 60000UL;                                // coba lagi tiap 1 menit
+
+uint32_t lastNtpSyncMs = 0;
+uint32_t lastNtpAttemptMs = 0;
+
+bool syncRtcFromNtp() {
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("[RTC] NTP dilewati: WiFi belum tersambung");
+    return false;
+  }
+
+  configTime(TZ_OFFSET_SECONDS, 0, "pool.ntp.org", "time.google.com");
+
+  struct tm timeinfo;
+  if (!getLocalTime(&timeinfo, 10000)) {
+    Serial.println("[RTC] NTP gagal (DNS/internet?). Jam RTC dibiarkan apa adanya.");
+    return false;
+  }
+
+  const DateTime baru(timeinfo.tm_year + 1900, timeinfo.tm_mon + 1, timeinfo.tm_mday,
+                      timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec);
+
+  if (rtcOK) {
+    const DateTime lama = rtc.now();
+    const long selisih = (long)baru.unixtime() - (long)lama.unixtime();
+
+    rtc.adjust(baru);
+
+    Serial.printf("[RTC] NTP %04d-%02d-%02d %02d:%02d:%02d (dikoreksi %ld detik dari RTC)\n",
+                  baru.year(), baru.month(), baru.day(),
+                  baru.hour(), baru.minute(), baru.second(), selisih);
+  } else {
+    Serial.println("[RTC] NTP dapat waktu, tapi modul DS3231 tidak terdeteksi");
+  }
+
+  lastNtpSyncMs = millis();
+  return true;
+}
+
+void cetakJamRtc() {
+  if (!rtcOK) {
+    Serial.println("[RTC] modul tidak terdeteksi");
+    return;
+  }
+  const DateTime n = rtc.now();
+  Serial.printf("[RTC] sekarang %04d-%02d-%02d %02d:%02d:%02d\n",
+                n.year(), n.month(), n.day(), n.hour(), n.minute(), n.second());
+}
+
 // ==================== Perintah Serial untuk uji hardware ====================
 // "P3000" -> buka solenoid 3 detik (tanpa lewat web)
 // "POFF"  -> tutup solenoid
@@ -597,6 +650,10 @@ void serviceSerial() {
         valveCloseAtMs = 0;
         Serial.printf("[UJI] POFF -> GPIO%d=%d (pompa harus MATI)\n",
                       RELAY_VALVE, digitalRead(RELAY_VALVE));
+      } else if (strcasecmp(serialBuf, "T") == 0) {
+        syncRtcFromNtp();
+      } else if (strcasecmp(serialBuf, "TR") == 0) {
+        cetakJamRtc();
       } else if (toupper(serialBuf[0]) == 'P') {
         unsigned long ms = strtoul(serialBuf + 1, nullptr, 10);
         if (ms == 0) ms = 3000;
@@ -709,10 +766,6 @@ void setup() {
 
   Wire.begin(21, 22);
   rtcOK = rtc.begin();
-  if (rtcOK && rtc.lostPower()) {
-    rtc.adjust(DateTime(F(__DATE__), F(__TIME__)));
-    Serial.println("RTC kehilangan daya; waktu diatur ke waktu kompilasi.");
-  }
   if (!rtcOK) Serial.println("RTC DS3231 tidak terdeteksi; jam tidak tersedia.");
 
   connectWiFi();
@@ -723,6 +776,13 @@ void setup() {
 #if USE_TLS
   netClient.setInsecure();   // percobaan cepat; pasang root CA untuk produksi
 #endif
+
+  // Jam: utamakan NTP. Waktu kompilasi hanya dipakai kalau NTP gagal dan
+  // modul RTC memang kehilangan daya (bisa meleset beberapa menit).
+  if (!syncRtcFromNtp() && rtcOK && rtc.lostPower()) {
+    rtc.adjust(DateTime(F(__DATE__), F(__TIME__)));
+    Serial.println("[RTC] NTP gagal; jam diatur ke waktu kompilasi (bisa meleset).");
+  }
 
   bacaSensor();
 
@@ -777,6 +837,19 @@ void loop() {
     lastWifiTryMs = nowMs;
     Serial.println("WiFi terputus, mencoba menyambung ulang...");
     WiFi.reconnect();
+  }
+
+  // 7) Jam RTC: sinkron tiap 24 jam, atau tiap 1 menit kalau belum pernah berhasil.
+  if (WiFi.status() == WL_CONNECTED) {
+    const bool perluSinkron =
+        (lastNtpSyncMs == 0) ||
+        ((uint32_t)(millis() - lastNtpSyncMs) >= NTP_RESYNC_INTERVAL_MS);
+
+    if (perluSinkron &&
+        (lastNtpAttemptMs == 0 || (uint32_t)(millis() - lastNtpAttemptMs) >= NTP_RETRY_MS)) {
+      lastNtpAttemptMs = millis();
+      syncRtcFromNtp();
+    }
   }
 
   delay(5);   // jeda kecil saja, bukan delay panjang
