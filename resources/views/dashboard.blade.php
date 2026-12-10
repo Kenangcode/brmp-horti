@@ -21,21 +21,19 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
             <a href="{{ route('plant-log') }}" class="modern-card p-4 group">
-                <div class="flex items-start justify-between">
-                    <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center"><i class="fa-solid fa-wheat-awn text-sm"></i></div>
+                <div class="flex items-center justify-between gap-2">
+                    <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Panen Bulan Ini</p>
                     <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-brandMuted/40 group-hover:text-brandGreen transition"></i>
                 </div>
-                <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted mt-3">Panen Bulan Ini</p>
-                <p class="text-2xl font-bold text-brandText leading-tight mt-0.5">{{ $stats['harvest_month'] }}</p>
+                <p class="text-2xl font-bold text-brandText leading-tight mt-1">{{ $stats['harvest_month'] }}</p>
                 <p class="text-[10px] text-brandMuted mt-1">Panen terakhir {{ $latestHarvest?->harvested_at?->format('d M') ?? '-' }}</p>
             </a>
             <a href="{{ route('inventory.index') }}" class="modern-card p-4 group">
-                <div class="flex items-start justify-between">
-                    <div class="w-9 h-9 rounded-xl bg-red-50 text-brandAlert border border-red-100 flex items-center justify-center"><i class="fa-solid fa-boxes-stacked text-sm"></i></div>
+                <div class="flex items-center justify-between gap-2">
+                    <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Stok Menipis</p>
                     <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-brandMuted/40 group-hover:text-brandGreen transition"></i>
                 </div>
-                <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted mt-3">Stok Menipis</p>
-                <p class="text-2xl font-bold leading-tight mt-0.5 {{ $stats['low_stock'] > 0 ? 'text-brandAlert' : 'text-brandText' }}">{{ $stats['low_stock'] }}</p>
+                <p class="text-2xl font-bold leading-tight mt-1 {{ $stats['low_stock'] > 0 ? 'text-brandAlert' : 'text-brandText' }}">{{ $stats['low_stock'] }}</p>
                 <p class="text-[10px] text-brandMuted mt-1">dari {{ $stats['total_inventory'] }} bahan tercatat</p>
             </a>
         </div>

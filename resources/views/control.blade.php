@@ -45,12 +45,9 @@
         <div x-show="tab === 'hidroponik'" class="grid grid-cols-1 xl:grid-cols-12 gap-4 xl:gap-5 items-stretch">
             <!-- Mode Operasi -->
             <div class="modern-card p-5 sm:p-6 xl:col-span-7 flex flex-col">
-                <div class="flex items-start gap-3 mb-4">
-                    <div class="w-10 h-10 rounded-xl bg-green-50 text-brandGreen border border-green-100 flex items-center justify-center shrink-0">
-                        <i class="fa-solid fa-seedling"></i>
-                    </div>
+                <div class="mb-4">
                     <div class="min-w-0">
-                        <h3 class="font-semibold text-sm text-brandText">Mode Operasi Dosing</h3>
+                        <h3 class="font-semibold text-sm text-brandText">Mode Operasi</h3>
                         <p class="text-[11px] text-brandMuted mt-0.5">Status utama dan kendali dosing nutrisi hidroponik.</p>
                     </div>
                 </div>
@@ -76,7 +73,6 @@
                     </div>
                 </div>
                 <div class="mt-4 flex items-start gap-2 rounded-xl border border-brandBorder bg-gray-50 px-3.5 py-3 text-[11px] leading-relaxed text-brandMuted">
-                    <i class="fa-solid fa-circle-info mt-0.5 text-brandGreen"></i>
                     <div>
                         <p>Mode otomatis mengunci dosing manual dan parameter closed-loop. Gunakan mode manual untuk kontrol langsung.</p>
                         <p class="mt-1.5"><strong class="text-brandText">Hentikan Alat</strong> hanya berhenti sementara tanpa panen. <strong class="text-brandText">Catat Panen</strong> mereset sesi tanam. Setelah panen, nyalakan alat dan pilih tanaman kembali.</p>
@@ -86,7 +82,6 @@
                     <button id="hydro-btn-start" type="button" x-show="!running" x-cloak
                         @click="started ? startHydroDevice() : autoOpen = true"
                         class="w-full flex items-center justify-center gap-1.5 min-h-10 px-3 py-2 text-xs font-semibold rounded-lg bg-brandGreen text-white hover:bg-brandGreen/90 transition">
-                        <i class="fa-solid fa-power-off text-[11px]"></i>
                         <span x-text="started ? 'Nyalakan Alat Kembali' : 'Nyalakan Alat'"></span>
                     </button>
                     <p x-show="!running" x-cloak class="text-[10px] text-brandMuted text-center">Nyalakan alat terlebih dahulu untuk membuka mode Otomatis/Manual.</p>
@@ -96,12 +91,11 @@
                     </div>
                     <button id="hydro-btn-harvest" type="button" x-show="started" x-cloak onclick="harvestHydro()"
                         class="w-full flex items-center justify-center gap-1.5 min-h-9 px-3 py-1.5 text-xs font-semibold rounded-lg border border-amber-200 text-amber-700 bg-amber-50 hover:bg-amber-100 transition">
-                        <i class="fa-solid fa-wheat-awn text-[11px]"></i>
                         <span x-text="running ? 'Panen & Hentikan' : 'Catat Panen'"></span>
                     </button>
                     <button id="hydro-btn-stop" type="button" x-show="running" x-cloak onclick="stopHydroDevice()"
                         class="w-full flex items-center justify-center gap-1.5 min-h-9 px-3 py-1.5 text-xs font-semibold rounded-lg border border-red-200 text-brandAlert bg-red-50 hover:bg-red-100 transition">
-                        <i class="fa-solid fa-power-off text-[11px]"></i> Hentikan Alat
+                        Hentikan Alat
                     </button>
                 </div>
             </div>
@@ -111,10 +105,7 @@
 
                 <!-- Dosing Manual -->
                 <div id="card-hydro-dose" class="modern-card p-5 sm:p-6 flex flex-col opacity-50 transition-all duration-300">
-                    <div class="flex items-start gap-3 mb-4">
-                        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-brandGreen border border-emerald-100 flex items-center justify-center shrink-0">
-                            <i class="fa-solid fa-flask"></i>
-                        </div>
+                    <div class="mb-4">
                         <div class="min-w-0">
                             <h3 class="font-semibold text-sm text-brandText">Dosing Manual</h3>
                             <p class="text-[11px] text-brandMuted mt-0.5">Jalankan pompa A, B, atau A+B saat mode manual.</p>
@@ -149,10 +140,7 @@
 
                 <!-- Parameter Closed-Loop -->
                 <div id="card-hydro-params" class="modern-card p-5 sm:p-6 transition-all duration-300 {{ $setting->mode === 'auto' ? 'opacity-50' : '' }}">
-                    <div class="flex items-start gap-3 mb-4">
-                        <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
-                            <i class="fa-solid fa-sliders"></i>
-                        </div>
+                    <div class="mb-4">
                         <div class="min-w-0">
                             <h3 class="font-semibold text-sm text-brandText">Setting Parameter</h3>
                         </div>
@@ -245,7 +233,7 @@
                         </div>
                         <button type="button" onclick="addScheduleTime('hydrosch-times-list')"
                             class="mt-2 text-[11px] font-semibold text-brandGreen hover:underline">
-                            <i class="fa-solid fa-plus mr-1"></i>Tambah jam
+                            Tambah jam
                         </button>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
@@ -257,7 +245,7 @@
                         <div class="sm:col-span-2 sm:text-right">
                             <button type="button" onclick="saveHydroSchedule()"
                                 class="interactive-btn px-3.5 py-2 bg-brandGreen text-white text-xs font-semibold rounded-lg whitespace-nowrap">
-                                <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Jadwal
+                                Simpan Jadwal
                             </button>
                         </div>
                     </div>
@@ -282,9 +270,6 @@
 
                     <!-- Header -->
                     <div class="flex items-start gap-3 px-5 pt-5 pb-4 border-b border-gray-100">
-                        <div class="w-10 h-10 rounded-xl bg-green-50 text-brandGreen border border-green-100 flex items-center justify-center shrink-0">
-                            <i class="fa-solid fa-seedling"></i>
-                        </div>
                         <div class="min-w-0">
                             <h3 class="text-base font-semibold text-brandText" id="auto-modal-title">Mode Otomatis</h3>
                             <p class="text-[11px] text-brandMuted mt-0.5">Pilih tanaman yang ditanam dan tentukan parameter nutrisinya. Alat akan menyala setelah disimpan.</p>
@@ -401,7 +386,7 @@
                                     </div>
                                     <button type="button" onclick="addScheduleTime('auto-times-list')"
                                         class="mt-2 text-[11px] font-semibold text-brandGreen hover:underline">
-                                        <i class="fa-solid fa-plus mr-1"></i>Tambah jam
+                                        Tambah jam
                                     </button>
                                 </div>
                                 <div>
@@ -447,9 +432,6 @@
                     class="relative w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden">
 
                     <div class="flex items-start gap-3 px-5 pt-5 pb-4 border-b border-gray-100">
-                        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-brandGreen border border-emerald-100 flex items-center justify-center shrink-0">
-                            <i class="fa-solid fa-droplet"></i>
-                        </div>
                         <div class="min-w-0">
                             <h3 class="text-base font-semibold text-brandText" id="coco-modal-title">Mode Otomatis — Media Cocopeat</h3>
                             <p class="text-[11px] text-brandMuted mt-0.5">Pilih varietas, jadwal penyiraman, dan threshold kelembapan. Alat akan menyala setelah disimpan.</p>
@@ -550,7 +532,7 @@
                                     </div>
                                     <button type="button" onclick="addScheduleTime('cocopop-times-list')"
                                         class="mt-2 text-[11px] font-semibold text-brandGreen hover:underline">
-                                        <i class="fa-solid fa-plus mr-1"></i>Tambah jam
+                                        Tambah jam
                                     </button>
                                 </div>
                                 <div>
@@ -599,10 +581,7 @@
 
             <!-- Mode Operasi -->
             <div class="modern-card p-5 sm:p-6 xl:col-span-7 flex flex-col">
-                <div class="flex items-start gap-3 mb-4">
-                    <div class="w-10 h-10 rounded-xl bg-emerald-50 text-brandGreen border border-emerald-100 flex items-center justify-center shrink-0">
-                        <i class="fa-solid fa-droplet"></i>
-                    </div>
+                <div class="mb-4">
                     <div class="min-w-0">
                         <h3 class="font-semibold text-sm text-brandText">Mode Operasi</h3>
                         <p class="text-[11px] text-brandMuted mt-0.5">Status utama dan kendali penyiraman Media Cocopeat.</p>
@@ -634,7 +613,6 @@
                     </div>
                 </div>
                 <div class="mt-4 flex items-start gap-2 rounded-xl border border-brandBorder bg-gray-50 px-3.5 py-3 text-[11px] leading-relaxed text-brandMuted">
-                    <i class="fa-solid fa-circle-info mt-0.5 text-brandGreen"></i>
                     <div>
                         <p>Mode otomatis mengunci pompa manual dan threshold. Jadwal penyiraman tetap dapat diubah saat alat berjalan.</p>
                         <p class="mt-1.5"><strong class="text-brandText">Hentikan Alat</strong> hanya berhenti sementara tanpa panen. <strong class="text-brandText">Catat Panen</strong> mereset sesi tanam. Setelah panen, nyalakan alat dan pilih tanaman kembali.</p>
@@ -644,7 +622,6 @@
                     <button id="coco-btn-start" type="button" x-show="!cocoRunning" x-cloak
                         @click="cocoStarted ? startCocopeatDevice() : cocoOpen = true"
                         class="w-full flex items-center justify-center gap-1.5 min-h-10 px-3 py-2 text-xs font-semibold rounded-lg bg-brandGreen text-white hover:bg-brandGreen/90 transition">
-                        <i class="fa-solid fa-power-off text-[11px]"></i>
                         <span x-text="cocoStarted ? 'Nyalakan Alat Kembali' : 'Nyalakan Alat'"></span>
                     </button>
                     <p x-show="!cocoRunning" x-cloak class="text-[10px] text-brandMuted text-center">Nyalakan alat terlebih dahulu untuk membuka mode Otomatis/Manual.</p>
@@ -654,12 +631,11 @@
                     </div>
                     <button id="coco-btn-harvest" type="button" x-show="cocoStarted" x-cloak onclick="harvestCocopeat()"
                         class="w-full flex items-center justify-center gap-1.5 min-h-9 px-3 py-1.5 text-xs font-semibold rounded-lg border border-amber-200 text-amber-700 bg-amber-50 hover:bg-amber-100 transition">
-                        <i class="fa-solid fa-wheat-awn text-[11px]"></i>
                         <span x-text="cocoRunning ? 'Panen & Hentikan' : 'Catat Panen'"></span>
                     </button>
                     <button id="coco-btn-stop" type="button" x-show="cocoRunning" x-cloak onclick="stopCocopeatDevice()"
                         class="w-full flex items-center justify-center gap-1.5 min-h-9 px-3 py-1.5 text-xs font-semibold rounded-lg border border-red-200 text-brandAlert bg-red-50 hover:bg-red-100 transition">
-                        <i class="fa-solid fa-power-off text-[11px]"></i> Hentikan Alat
+                        Hentikan Alat
                     </button>
                 </div>
             </div>
@@ -670,10 +646,7 @@
 
                 <!-- Eksekusi Pompa Manual -->
                 <div id="card-coco-pump" class="modern-card p-5 sm:p-6 flex flex-col opacity-50 transition-all duration-300">
-                    <div class="flex items-start gap-3 mb-4">
-                        <div class="w-10 h-10 rounded-xl bg-green-50 text-brandGreen border border-green-100 flex items-center justify-center shrink-0">
-                            <i class="fa-solid fa-hand-pointer"></i>
-                        </div>
+                    <div class="mb-4">
                         <div class="min-w-0">
                             <h3 class="font-semibold text-sm text-brandText">Eksekusi Pompa Manual</h3>
                             <p class="text-[11px] text-brandMuted mt-0.5">Nyalakan atau matikan pompa secara langsung.</p>
@@ -692,10 +665,7 @@
 
                 <!-- Parameter Otomatis (Threshold) -->
                 <div id="card-coco-threshold" class="modern-card p-5 sm:p-6 transition-all duration-300 {{ $cocopeat->mode === 'auto' ? 'opacity-50' : '' }}">
-                    <div class="flex items-start gap-3 mb-4">
-                        <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
-                            <i class="fa-solid fa-sliders"></i>
-                        </div>
+                    <div class="mb-4">
                         <div class="min-w-0">
                             <h3 class="font-semibold text-sm text-brandText">Parameter Otomatis (Threshold)</h3>
                             <p class="text-[11px] text-brandMuted mt-0.5">Batas kelembapan dan suhu untuk penyiraman otomatis.</p>
@@ -714,7 +684,7 @@
                         </div>
                         <button type="button" onclick="saveCocopeatThreshold()"
                             class="interactive-btn w-full px-3.5 py-2 bg-brandGreen text-white text-xs font-semibold rounded-xl whitespace-nowrap">
-                            <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Threshold
+                            Simpan Threshold
                         </button>
                     </div>
                 </div>
@@ -725,9 +695,6 @@
             <div id="card-coco-schedule" class="modern-card p-5 sm:p-6 xl:col-span-12">
                 <div class="flex items-start justify-between gap-3 mb-4">
                     <div class="flex items-start gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-brandGreen border border-emerald-100 flex items-center justify-center shrink-0">
-                            <i class="fa-solid fa-calendar-days"></i>
-                        </div>
                         <div>
                             <h3 class="font-semibold text-sm text-brandText mb-1">Jadwal Penyiraman Otomatis</h3>
                             <p class="text-xs text-brandMuted">Ringkasan: <span id="coco-schedule-text" class="font-semibold text-brandText">{{ $cocopeat->scheduleSummary() }}</span></p>
@@ -788,7 +755,7 @@
                             </div>
                             <button type="button" onclick="addScheduleTime('coco-times-list')"
                                 class="mt-2 text-[11px] font-semibold text-brandGreen hover:underline">
-                                <i class="fa-solid fa-plus mr-1"></i>Tambah jam
+                                Tambah jam
                             </button>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
@@ -800,7 +767,7 @@
                             <div class="sm:col-span-2 sm:text-right">
                                 <button type="button" onclick="saveCocopeatSchedule()"
                                     class="interactive-btn px-3.5 py-2 bg-brandGreen text-white text-xs font-semibold rounded-lg whitespace-nowrap">
-                                    <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Jadwal
+                                    Simpan Jadwal
                                 </button>
                             </div>
                         </div>
