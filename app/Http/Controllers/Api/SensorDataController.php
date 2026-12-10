@@ -16,8 +16,9 @@ class SensorDataController extends Controller
      * Tanpa field `type` data dianggap sensor tanah (cocopeat) agar perangkat lama tetap kompatibel.
      * type=hidroponik mewajibkan tds_ppm; ph_air dan suhu_air bersifat opsional
      * (rangkaian hidroponik memakai sensor pH dan TDS).
-     * type=cocopeat mewajibkan kelembapan, pH tanah, dan status pompa; tds_ppm menggantikan suhu_tanah
-     * sehingga suhu_tanah tidak lagi wajib.
+     * type=cocopeat mewajibkan kelembapan dan status pompa; ph_tanah opsional karena
+     * rangkaian cocopeat tidak memakai probe pH, tds_ppm menggantikan suhu_tanah sehingga
+     * suhu_tanah tidak lagi wajib.
      */
     public function store(Request $request)
     {
@@ -27,8 +28,8 @@ class SensorDataController extends Controller
         $validated = $request->validate([
             'type' => ['sometimes', Rule::in(['hidroponik', 'cocopeat'])],
             'suhu_tanah' => ['sometimes', 'nullable', 'numeric'],
-            'kelembapan_tanah' => [Rule::requiredIf($type === 'cocopeat'), 'nullable', 'numeric'],
-            'ph_tanah' => [Rule::requiredIf($type === 'cocopeat'), 'nullable', 'numeric'],
+            'kelembapan_tanah' => [Rule::requiredIf($type === 'cocopeat'), 'nullable', 'numeric', 'min:0', 'max:100'],
+            'ph_tanah' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:14'],
             'pompa_aktif' => [Rule::requiredIf($type === 'cocopeat'), 'nullable', 'boolean'],
             'tds_ppm' => [Rule::requiredIf($type === 'hidroponik'), 'nullable', 'numeric', 'min:0'],
             'ph_air' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:14'],

@@ -1,0 +1,712 @@
+/**
+ * BRMP Horti - Firmware Media Cocopeat (ESP32)
+ *
+ * 3x soil moisture (ADC) + TDS + TFT ST7789 + DS3231 + 3 relay active-LOW.
+ *
+ * Alur data ke web:
+ *   GET  /api/cocopeat/config  -> mode, is_running, threshold, jadwal, pompa manual
+ *   POST /api/sensor/store     -> { type: "cocopeat", kelembapan_tanah, tds_ppm, pompa_aktif }
+ *
+ * Pompa dijalankan NON-BLOCKING: tidak ada delay() panjang di dalam loop, jadi
+ * relay selalu ditutup tepat waktu dan data tetap terkirim selama pompa menyala.
+ */
+
+#include <SPI.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_ST7789.h>
+#include <Wire.h>
+#include <RTClib.h>
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <ArduinoJson.h>
+
+// ==================== Alamat server ====================
+// PENTING: ini BUKAN alamat yang kamu buka di browser (localhost:8000).
+// "localhost" artinya "komputer ini sendiri", jadi dari ESP32 alamat itu
+// menunjuk ke ESP32 itu sendiri dan pasti gagal.
+//
+// Pakai alamat yang bisa dijangkau dari jaringan:
+//
+// A) WEB YANG SUDAH DI-DEPLOY (ini yang dipakai sekarang):
+#define SERVER_BASE_URL "https://horti-sync.vercel.app"
+#define USE_TLS 1
+//
+// B) Uji lokal (laptop + ESP32 harus satu WiFi). Ganti dua baris di atas jadi:
+//      #define SERVER_BASE_URL "http://192.168.43.243:8000"
+//      #define USE_TLS 0
+//    Pakai IPv4 Address laptop dari `ipconfig` (adapter Wi-Fi), BUKAN localhost.
+
+static const char *WIFI_SSID = "GH-HORTI";
+static const char *WIFI_PASSWORD = "BrmpH0rt1";
+static const char *API_KEY = "brmp_horti_super_secret_key_2026";
+
+// ==================== Pin ====================
+static const uint8_t TFT_CS = 5;
+static const uint8_t TFT_DC = 4;
+static const uint8_t TFT_RST = 13;
+static const uint8_t TFT_MOSI = 23;
+static const uint8_t TFT_SCK = 18;
+static const uint8_t TDS_PIN = 35;
+static const uint8_t SOIL_PINS[3] = {32, 33, 34};
+static const uint8_t RELAY_VALVE = 25;
+static const uint8_t RELAY_DOSE_A = 26;
+static const uint8_t RELAY_DOSE_B = 27;
+
+// Kalibrasi soil: ganti dengan hasil ukur probe masing-masing.
+static const int SOIL_RAW_DRY[3] = {3000, 3000, 3000};
+static const int SOIL_RAW_WET[3] = {1500, 1500, 1500};
+
+// ==================== Timing ====================
+static const uint32_t SAMPLE_INTERVAL_MS = 1000;
+static const uint32_t DISPLAY_INTERVAL_MS = 1000;
+static const uint32_t SEND_INTERVAL_MS = 10000;   // kirim data tiap 10 detik
+static const uint32_t POLL_INTERVAL_MS = 5000;    // ambil konfigurasi tiap 5 detik
+static const uint32_t WIFI_RETRY_INTERVAL_MS = 10000;
+
+static const uint32_t VALVE_LOCKOUT_MS = 5000;    // jeda antar pulsa pompa
+static const uint32_t AUTO_WATER_COOLDOWN_MS = 60000; // jeda setelah siram otomatis
+static const int MAX_WATER_SECONDS = 120;
+
+// ==================== Objek ====================
+Adafruit_ST7789 tft(TFT_CS, TFT_DC, TFT_MOSI, TFT_SCK, TFT_RST);
+RTC_DS3231 rtc;
+bool rtcOK = false;
+bool uiReady = false;
+bool databaseConnected = false;
+
+#if USE_TLS
+WiFiClientSecure netClient;
+#else
+WiFiClient netClient;
+#endif
+
+// ==================== State sensor ====================
+int soilRaw[3] = {0, 0, 0};
+int soilPct[3] = {0, 0, 0};
+int soilMinPct = 0;      // probe terkering -> dasar keputusan penyiraman
+int tdsRaw = 0;
+float tdsPPM = 0.0f;
+
+// ==================== State dari server ====================
+String cocoMode = "auto";        // "auto" | "manual"
+bool cocoRunning = false;        // is_running
+String pumpManual = "off";       // "on" | "off"
+int thresholdHumidity = 40;
+int thresholdTemperature = 32;
+bool scheduleEnabled = false;
+String scheduleType = "interval";       // "interval" | "times"
+int scheduleIntervalMinutes = 360;
+String scheduleStart = "";              // "06:00"
+String scheduleEnd = "";                // "18:00"
+String scheduleTimes = "";              // teks mentah array JSON, mis. ["08:00","16:00"]
+int scheduleDurationSec = 10;
+
+// ==================== State pompa ====================
+bool valveOpen = false;
+uint32_t valveCloseAtMs = 0;            // 0 = menyala tanpa batas (pompa manual)
+uint32_t valveLockoutUntilMs = 0;
+
+uint32_t lastSampleMs = 0;
+uint32_t lastDisplayMs = 0;
+uint32_t lastSendMs = 0;
+uint32_t lastPollMs = 0;
+uint32_t lastWifiTryMs = 0;
+
+// Penanda agar satu jadwal tidak terpicu berulang kali.
+uint32_t lastIrrigationEpoch = 0;
+
+// ==================== Helper umum ====================
+String apiBase() {
+  return String(SERVER_BASE_URL);
+}
+
+// Semua relay di rangkaian ini active-LOW: LOW = ON.
+void setRelay(uint8_t pin, bool on) {
+  digitalWrite(pin, on ? LOW : HIGH);
+}
+
+bool beginRequest(HTTPClient &http, const String &path) {
+  if (WiFi.status() != WL_CONNECTED) return false;
+  if (!http.begin(netClient, apiBase() + path)) return false;
+  http.setConnectTimeout(4000);
+  http.setTimeout(4000);
+  http.addHeader("Accept", "application/json");
+  http.addHeader("X-API-KEY", API_KEY);
+  return true;
+}
+
+float tdsPpmFromRaw(int raw) {
+  const float voltage = (float)raw * (3.3f / 4095.0f);
+  const float ppm = (133.42f * voltage * voltage * voltage
+                   - 255.86f * voltage * voltage
+                   + 857.39f * voltage) * 0.5f;
+  return ppm > 0.0f ? ppm : 0.0f;
+}
+
+int soilPercentFromRaw(uint8_t index, int raw) {
+  const int dry = SOIL_RAW_DRY[index];
+  const int wet = SOIL_RAW_WET[index];
+  if (dry == wet) return 0;
+  long percent = ((long)raw - dry) * 100L / (wet - dry);
+  if (percent < 0) percent = 0;
+  if (percent > 100) percent = 100;
+  return (int)percent;
+}
+
+uint32_t nowEpoch() {
+  return rtcOK ? (uint32_t)rtc.now().uniqTime() : (millis() / 1000UL);
+}
+
+bool valveBusy() {
+  if (valveOpen) return true;
+  if (valveLockoutUntilMs == 0) return false;
+  return (int32_t)(millis() - valveLockoutUntilMs) < 0;
+}
+
+// ==================== Tampilan TFT ====================
+#define C_BG       0x0841
+#define C_PANEL    0x18E3
+#define C_PANEL2   0x2124
+#define C_CYAN     0x05FF
+#define C_WHITE    0xFFFF
+#define C_MUTED    0xBDF7
+#define C_GREEN    0x07E0
+#define C_ORANGE   0xFD20
+#define C_RED      0xF800
+
+void drawStaticUI() {
+  tft.fillScreen(C_BG);
+  tft.fillRect(0, 0, 320, 30, C_PANEL);
+  tft.setTextSize(2);
+  tft.setTextColor(C_CYAN);
+  tft.setCursor(8, 8);
+  tft.print("COCOPEAT MONITOR");
+  tft.setTextSize(1);
+  tft.setTextColor(C_WHITE);
+  tft.setCursor(262, 11);
+  tft.print("--:--");
+
+  // Kartu TDS
+  tft.fillRoundRect(7, 36, 306, 53, 7, C_PANEL2);
+  tft.setTextSize(1);
+  tft.setTextColor(C_CYAN);
+  tft.setCursor(16, 43);
+  tft.print("TDS / NUTRIENT");
+  tft.setTextColor(C_MUTED);
+  tft.setCursor(16, 68);
+  tft.print("RAW ADC");
+  tft.setTextColor(C_ORANGE);
+  tft.setCursor(151, 68);
+  tft.print("ESTIMASI");
+
+  // Kartu soil
+  for (uint8_t i = 0; i < 3; i++) {
+    const int y = 96 + i * 42;
+    tft.fillRoundRect(7, y, 306, 37, 6, C_PANEL2);
+    tft.setTextSize(1);
+    tft.setTextColor(C_CYAN);
+    tft.setCursor(15, y + 6);
+    tft.print("SOIL ");
+    tft.print(i + 1);
+    tft.setTextColor(C_MUTED);
+    tft.setCursor(67, y + 6);
+    tft.print("RAW");
+    tft.setCursor(170, y + 6);
+    tft.print("MOISTURE");
+    tft.drawRoundRect(15, y + 22, 286, 8, 3, C_PANEL);
+  }
+
+  // Footer
+  tft.fillRect(0, 226, 320, 14, C_PANEL);
+  tft.setTextColor(C_MUTED);
+  tft.setCursor(8, 230);
+  tft.print("WiFi:");
+  tft.setCursor(70, 230);
+  tft.print("RTC:");
+  tft.setCursor(133, 230);
+  tft.print("POMPA:");
+  uiReady = true;
+}
+
+void drawReadings() {
+  if (!uiReady) drawStaticUI();
+
+  char buf[24];
+
+  // Jam
+  tft.fillRect(258, 5, 58, 20, C_PANEL);
+  tft.setTextSize(1);
+  tft.setTextColor(C_WHITE);
+  tft.setCursor(262, 11);
+  if (rtcOK) {
+    DateTime now = rtc.now();
+    snprintf(buf, sizeof(buf), "%02d:%02d:%02d", now.hour(), now.minute(), now.second());
+    tft.print(buf);
+  } else {
+    tft.print("RTC ERR");
+  }
+
+  // TDS
+  tft.fillRect(75, 41, 235, 43, C_PANEL2);
+  tft.setTextColor(C_WHITE);
+  tft.setTextSize(2);
+  tft.setCursor(16, 53);
+  snprintf(buf, sizeof(buf), "%4d", tdsRaw);
+  tft.print(buf);
+  tft.setTextColor(C_ORANGE);
+  tft.setCursor(151, 52);
+  snprintf(buf, sizeof(buf), "%4.0f", tdsPPM);
+  tft.print(buf);
+
+  // Soil
+  for (uint8_t i = 0; i < 3; i++) {
+    const int y = 96 + i * 42;
+    tft.fillRect(95, y + 2, 65, 17, C_PANEL2);
+    tft.fillRect(224, y + 2, 78, 17, C_PANEL2);
+    tft.setTextSize(2);
+    tft.setTextColor(C_WHITE);
+    tft.setCursor(95, y + 3);
+    snprintf(buf, sizeof(buf), "%4d", soilRaw[i]);
+    tft.print(buf);
+    tft.setTextColor(soilPct[i] < thresholdHumidity ? C_ORANGE : C_GREEN);
+    tft.setCursor(224, y + 3);
+    snprintf(buf, sizeof(buf), "%3d%%", soilPct[i]);
+    tft.print(buf);
+
+    const int barX = 16;
+    const int barY = y + 23;
+    tft.fillRect(barX + 2, barY + 2, 282, 4, C_BG);
+    const int fillWidth = soilPct[i] * 282 / 100;
+    if (fillWidth > 0) {
+      tft.fillRect(barX + 2, barY + 2, fillWidth, 4,
+                   soilPct[i] < thresholdHumidity ? C_ORANGE : C_GREEN);
+    }
+  }
+
+  // Indikator footer
+  tft.fillRect(34, 228, 31, 10, C_PANEL);
+  tft.setTextSize(1);
+  tft.setTextColor(WiFi.status() == WL_CONNECTED ? C_GREEN : C_RED);
+  tft.setCursor(36, 230);
+  tft.print(WiFi.status() == WL_CONNECTED ? "ON" : "OFF");
+
+  tft.fillRect(94, 228, 33, 10, C_PANEL);
+  tft.setTextColor(rtcOK ? C_GREEN : C_RED);
+  tft.setCursor(96, 230);
+  tft.print(rtcOK ? "OK" : "ERR");
+
+  tft.fillRect(174, 228, 146, 10, C_PANEL);
+  tft.setTextColor(valveOpen ? C_GREEN : C_MUTED);
+  tft.setCursor(190, 230);
+  tft.print(valveOpen ? "ON" : "OFF");
+  tft.setCursor(216, 230);
+  tft.print(cocoMode == "auto" ? (cocoRunning ? "AUTO" : "AUTO-OFF") : "MANUAL");
+}
+
+// ==================== Kirim data sensor ====================
+void kirimDataSensor() {
+  if (WiFi.status() != WL_CONNECTED) {
+    databaseConnected = false;
+    return;
+  }
+
+  HTTPClient http;
+  if (!beginRequest(http, "/api/sensor/store")) return;
+
+  http.addHeader("Content-Type", "application/json");
+
+  JsonDocument doc;
+  doc["type"] = "cocopeat";
+  doc["kelembapan_tanah"] = soilMinPct;
+  doc["tds_ppm"] = tdsPPM;
+  doc["pompa_aktif"] = valveOpen;
+
+  String body;
+  serializeJson(doc, body);
+
+  const int code = http.POST(body);
+  databaseConnected = (code >= 200 && code < 300);
+
+  if (!databaseConnected) {
+    Serial.printf("[API POST] gagal HTTP %d: %s\n", code, http.getString().c_str());
+  }
+  http.end();
+}
+
+// ==================== Polling konfigurasi ====================
+void bacaInt(JsonVariant data, const char *key, int &target) {
+  if (!data[key].isNull()) target = data[key].as<int>();
+}
+
+void terapkanKonfigurasi(JsonVariant data) {
+  if (!data["mode"].isNull()) cocoMode = data["mode"].as<String>();
+  if (!data["is_running"].isNull()) cocoRunning = data["is_running"].as<bool>();
+  if (!data["pump_manual_state"].isNull()) pumpManual = data["pump_manual_state"].as<String>();
+
+  bacaInt(data, "threshold_humidity", thresholdHumidity);
+  bacaInt(data, "threshold_temperature", thresholdTemperature);
+
+  JsonVariant jadwal = data["schedule"];
+  if (!jadwal.isNull()) {
+    if (!jadwal["enabled"].isNull()) scheduleEnabled = jadwal["enabled"].as<bool>();
+    if (!jadwal["type"].isNull()) scheduleType = jadwal["type"].as<String>();
+    bacaInt(jadwal, "interval_minutes", scheduleIntervalMinutes);
+    bacaInt(jadwal, "duration_seconds", scheduleDurationSec);
+    scheduleStart = jadwal["start_time"].isNull() ? String("") : jadwal["start_time"].as<String>();
+    scheduleEnd = jadwal["end_time"].isNull() ? String("") : jadwal["end_time"].as<String>();
+
+    if (jadwal["times"].is<JsonArray>()) {
+      String times;
+      serializeJson(jadwal["times"], times);
+      scheduleTimes = times;
+    } else {
+      scheduleTimes = "[]";
+    }
+  }
+
+  if (scheduleDurationSec < 1) scheduleDurationSec = 1;
+  if (scheduleDurationSec > MAX_WATER_SECONDS) scheduleDurationSec = MAX_WATER_SECONDS;
+  if (thresholdHumidity < 0) thresholdHumidity = 0;
+  if (thresholdHumidity > 100) thresholdHumidity = 100;
+}
+
+void pollingConfig() {
+  if (WiFi.status() != WL_CONNECTED) return;
+
+  HTTPClient http;
+  if (!beginRequest(http, "/api/cocopeat/config")) return;
+
+  const int code = http.GET();
+  databaseConnected = (code >= 200 && code < 300);
+
+  if (code == HTTP_CODE_OK) {
+    const String payload = http.getString();
+    JsonDocument doc;
+    const DeserializationError err = deserializeJson(doc, payload);
+    if (err) {
+      Serial.printf("[API GET] JSON tidak valid: %s\n", err.c_str());
+    } else {
+      JsonVariant data = doc["data"];
+      if (!data.isNull()) terapkanKonfigurasi(data);
+    }
+  } else {
+    Serial.printf("[API GET] gagal HTTP %d\n", code);
+  }
+
+  http.end();
+}
+
+// ==================== Kontrol pompa (non-blocking) ====================
+bool soilValid = false;
+uint32_t lastAutoWaterMs = 0;
+String lastTimeKey = "";   // mis. "20261210 08:00" agar jadwal jam tidak terpicu dua kali
+
+void closeValve(const char *reason) {
+  if (!valveOpen) return;
+
+  setRelay(RELAY_VALVE, false);
+  valveOpen = false;
+  valveCloseAtMs = 0;
+  valveLockoutUntilMs = millis() + VALVE_LOCKOUT_MS;
+
+  Serial.printf("[POMPA] OFF (%s)\n", reason);
+  kirimDataSensor();   // dashboard langsung lihat pompa mati
+}
+
+// durationMs = 0 berarti menyala tanpa batas waktu (dipakai pompa manual).
+void openValve(uint32_t durationMs, const char *reason) {
+  if (valveBusy()) return;
+
+  setRelay(RELAY_VALVE, true);
+  valveOpen = true;
+  valveCloseAtMs = (durationMs == 0) ? 0 : millis() + durationMs;
+
+  // Semua penyiraman (manual maupun otomatis) menggeser hitungan jadwal interval.
+  lastIrrigationEpoch = nowEpoch();
+
+  Serial.printf("[POMPA] ON (%s) %lu ms\n", reason, (unsigned long)durationMs);
+  kirimDataSensor();   // dashboard langsung lihat pompa nyala
+}
+
+// Menutup pompa tepat waktu. Dipanggil setiap loop -> tidak pernah nyangkut ON.
+void serviceValve() {
+  if (!valveOpen) return;
+  if (valveCloseAtMs == 0) return;                       // pompa manual
+  if ((int32_t)(millis() - valveCloseAtMs) < 0) return;  // belum waktunya
+  closeValve("durasi habis");
+}
+
+// ==================== Mode manual ====================
+// Pompa manual mengikuti tombol di web. Batas aman agar tidak banjir bila
+// dashboard tertutup sebelum tombol OFF ditekan.
+static const uint32_t MANUAL_MAX_ON_MS = 10UL * 60UL * 1000UL;
+bool manualBlocked = false;
+uint32_t manualStartedMs = 0;
+
+void serviceManualPump() {
+  const bool wantOn = (cocoMode == "manual" && cocoRunning && pumpManual == "on");
+
+  if (pumpManual == "off") manualBlocked = false;
+
+  if (!wantOn) {
+    // Mode diganti / alat dihentikan -> pompa manual ikut mati.
+    if (valveOpen && valveCloseAtMs == 0) closeValve("manual dimatikan");
+    return;
+  }
+
+  if (manualBlocked) return;
+
+  if (valveOpen) {
+    if (valveCloseAtMs != 0) return;   // sedang pulsa terjadwal, biarkan selesai
+    if (millis() - manualStartedMs >= MANUAL_MAX_ON_MS) {
+      manualBlocked = true;
+      closeValve("batas manual 10 menit");
+    }
+    return;
+  }
+
+  if (valveBusy()) return;
+
+  manualStartedMs = millis();
+  openValve(0, "manual web");
+}
+
+// ==================== Jadwal ====================
+int hhmmToMinutes(const String &value) {
+  if (value.length() != 5 || value.charAt(2) != ':') return -1;
+  const int h = value.substring(0, 2).toInt();
+  const int m = value.substring(3, 5).toInt();
+  if (h < 0 || h > 23 || m < 0 || m > 59) return -1;
+  return h * 60 + m;
+}
+
+bool dalamJendelaJadwal(const DateTime &now) {
+  const int start = hhmmToMinutes(scheduleStart);
+  const int end = hhmmToMinutes(scheduleEnd);
+
+  // Tanpa jam RTC atau jendela tidak lengkap: jadwal berlaku 24 jam.
+  if (!rtcOK || start < 0 || end < 0) return true;
+
+  const int current = now.hour() * 60 + now.minute();
+  if (start <= end) return current >= start && current < end;
+  return current >= start || current < end;   // jendela melewati tengah malam
+}
+
+bool jadwalTimesCocok(const DateTime &now) {
+  if (scheduleTimes.indexOf(':') < 0) return false;
+
+  char hhmm[6];
+  snprintf(hhmm, sizeof(hhmm), "%02d:%02d", now.hour(), now.minute());
+  if (scheduleTimes.indexOf(String("\"") + hhmm + "\"") < 0) return false;
+
+  // Satu menit hanya boleh memicu sekali.
+  char key[24];
+  snprintf(key, sizeof(key), "%04d%02d%02d%s", now.year(), now.month(), now.day(), hhmm);
+  if (lastTimeKey == key) return false;
+
+  lastTimeKey = key;
+  return true;
+}
+
+// ==================== Mode otomatis ====================
+void maybeAutoControl() {
+  if (cocoMode != "auto" || !cocoRunning) return;
+  if (!soilValid) return;
+  if (valveBusy()) return;
+
+  const uint32_t durasiMs = (uint32_t)scheduleDurationSec * 1000UL;
+
+  // 1) Kelembapan di bawah ambang -> siram.
+  if (soilMinPct < thresholdHumidity) {
+    const bool boleh =
+        (lastAutoWaterMs == 0) ||
+        ((uint32_t)(millis() - lastAutoWaterMs) >= AUTO_WATER_COOLDOWN_MS);
+
+    if (boleh) {
+      lastAutoWaterMs = millis();
+      openValve(durasiMs, "kelembapan di bawah ambang");
+      return;
+    }
+  }
+
+  // 2) Jadwal berkala / jam tertentu.
+  if (!scheduleEnabled) return;
+
+  const DateTime now = rtc.now();
+  if (!dalamJendelaJadwal(now)) return;
+
+  if (scheduleType == "times") {
+    if (!rtcOK) return;   // butuh jam dinding
+    if (jadwalTimesCocok(now)) openValve(durasiMs, "jadwal jam");
+    return;
+  }
+
+  const uint32_t intervalDetik = (uint32_t)scheduleIntervalMinutes * 60UL;
+  if (intervalDetik == 0) return;
+
+  if ((uint32_t)(nowEpoch() - lastIrrigationEpoch) >= intervalDetik) {
+    openValve(durasiMs, "jadwal interval");
+  }
+}
+
+// ==================== Sampling sensor ====================
+void bacaSensor() {
+  tdsRaw = analogRead(TDS_PIN);
+  tdsPPM = tdsPpmFromRaw(tdsRaw);
+
+  int minimum = 100;
+  int probeValid = 0;
+
+  for (uint8_t i = 0; i < 3; i++) {
+    soilRaw[i] = analogRead(SOIL_PINS[i]);
+    soilPct[i] = soilPercentFromRaw(i, soilRaw[i]);
+
+    // Nilai mentok 0 / 4095 biasanya berarti probe lepas atau kabel putus.
+    if (soilRaw[i] > 5 && soilRaw[i] < 4090) {
+      probeValid++;
+      if (soilPct[i] < minimum) minimum = soilPct[i];
+    }
+  }
+
+  soilValid = (probeValid > 0);
+  soilMinPct = soilValid ? minimum : 0;   // probe terkering menentukan penyiraman
+}
+
+void cetakStatusSerial() {
+  Serial.printf("[STATUS] WiFi=%s RTC=%s DB=%s mode=%s run=%d pompa=%s kelembapan=%d%% ambang=%d%%\n",
+                WiFi.status() == WL_CONNECTED ? "OK" : "OFF",
+                rtcOK ? "OK" : "ERR",
+                databaseConnected ? "OK" : "GAGAL",
+                cocoMode.c_str(), cocoRunning ? 1 : 0,
+                valveOpen ? "ON" : "OFF",
+                soilMinPct, thresholdHumidity);
+
+  Serial.printf("[SENSOR] TDS raw=%d ppm=%.0f | Soil1 raw=%d %d%% | Soil2 raw=%d %d%% | Soil3 raw=%d %d%%\n",
+                tdsRaw, tdsPPM,
+                soilRaw[0], soilPct[0],
+                soilRaw[1], soilPct[1],
+                soilRaw[2], soilPct[2]);
+}
+
+// ==================== WiFi ====================
+void connectWiFi() {
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+
+  Serial.printf("Menghubungkan ke WiFi %s", WIFI_SSID);
+  const uint32_t started = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - started < 15000) {
+    delay(250);
+    Serial.print('.');
+  }
+  Serial.println();
+
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.print("WiFi OK, IP: ");
+    Serial.println(WiFi.localIP());
+  } else {
+    Serial.println("WiFi gagal; monitor tetap jalan, data dikirim saat tersambung.");
+  }
+}
+
+// ==================== Setup ====================
+// Tulis level HIGH lebih dulu agar relay tidak "klik" saat pin menjadi OUTPUT.
+void initRelay(uint8_t pin) {
+  digitalWrite(pin, HIGH);
+  pinMode(pin, OUTPUT);
+  digitalWrite(pin, HIGH);
+}
+
+void setup() {
+  Serial.begin(115200);
+  delay(200);
+
+  analogReadResolution(12);
+  analogSetAttenuation(ADC_11db);
+  pinMode(TDS_PIN, INPUT);
+  for (uint8_t i = 0; i < 3; i++) pinMode(SOIL_PINS[i], INPUT);
+
+  initRelay(RELAY_VALVE);
+  initRelay(RELAY_DOSE_A);
+  initRelay(RELAY_DOSE_B);
+
+  SPI.begin(TFT_SCK, -1, TFT_MOSI, TFT_CS);
+  tft.init(240, 320);
+  tft.setRotation(3);   // 320x240 landscape
+  drawStaticUI();
+
+  Wire.begin(21, 22);
+  rtcOK = rtc.begin();
+  if (rtcOK && rtc.lostPower()) {
+    rtc.adjust(DateTime(F(__DATE__), F(__TIME__)));
+    Serial.println("RTC kehilangan daya; waktu diatur ke waktu kompilasi.");
+  }
+  if (!rtcOK) Serial.println("RTC DS3231 tidak terdeteksi; jam tidak tersedia.");
+
+  connectWiFi();
+
+  Serial.print("Server tujuan: ");
+  Serial.println(SERVER_BASE_URL);
+
+#if USE_TLS
+  netClient.setInsecure();   // percobaan cepat; pasang root CA untuk produksi
+#endif
+
+  bacaSensor();
+
+  // Baseline jadwal interval dihitung dari saat alat menyala.
+  lastIrrigationEpoch = nowEpoch();
+
+  Serial.println("Siap. Pompa dikendalikan web (mode manual/otomatis).");
+}
+
+// ==================== Loop ====================
+void loop() {
+  const uint32_t nowMs = millis();
+
+  // 1) Pompa: tutup tepat waktu lebih dulu, baru tentukan aksi berikutnya.
+  serviceValve();
+  serviceManualPump();
+
+  // 2) Sampling sensor tiap detik.
+  if (nowMs - lastSampleMs >= SAMPLE_INTERVAL_MS) {
+    lastSampleMs = nowMs;
+    bacaSensor();
+  }
+
+  // 3) Konfigurasi + keputusan otomatis.
+  //    Saat pulsa berdurasi sedang berjalan, polling ditunda agar relay tetap
+  //    ditutup tepat waktu; pompa manual tetap dipoll supaya tombol OFF cepat masuk.
+  const bool bolehPoll = (!valveOpen || valveCloseAtMs == 0);
+  if (bolehPoll && nowMs - lastPollMs >= POLL_INTERVAL_MS) {
+    lastPollMs = nowMs;
+    pollingConfig();
+    maybeAutoControl();
+  }
+
+  // 4) Kirim data ke dashboard.
+  if (nowMs - lastSendMs >= SEND_INTERVAL_MS) {
+    lastSendMs = nowMs;
+    kirimDataSensor();
+    cetakStatusSerial();
+  }
+
+  // 5) Layar.
+  if (nowMs - lastDisplayMs >= DISPLAY_INTERVAL_MS) {
+    lastDisplayMs = nowMs;
+    drawReadings();
+  }
+
+  // 6) Sambung ulang WiFi bila terputus.
+  if (WiFi.status() != WL_CONNECTED && nowMs - lastWifiTryMs >= WIFI_RETRY_INTERVAL_MS) {
+    lastWifiTryMs = nowMs;
+    Serial.println("WiFi terputus, mencoba menyambung ulang...");
+    WiFi.reconnect();
+  }
+
+  delay(5);   // jeda kecil saja, bukan delay panjang
+}
+
+
+

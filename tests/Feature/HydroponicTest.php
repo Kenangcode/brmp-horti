@@ -75,6 +75,24 @@ class HydroponicTest extends TestCase
         ]);
     }
 
+    public function test_cocopeat_reading_without_soil_ph_is_accepted(): void
+    {
+        // Rangkaian cocopeat tidak memakai probe pH, jadi ph_tanah harus opsional.
+        $this->postJson('/api/sensor/store', [
+            'type' => 'cocopeat',
+            'kelembapan_tanah' => 48,
+            'tds_ppm' => 640,
+            'pompa_aktif' => true,
+        ], $this->iotHeaders())->assertCreated();
+
+        $this->assertDatabaseHas('sensor_data', [
+            'type' => 'cocopeat',
+            'kelembapan_tanah' => 48,
+            'tds_ppm' => 640,
+            'ph_tanah' => null,
+        ]);
+    }
+
     public function test_legacy_soil_payload_still_works_as_cocopeat(): void
     {
         $this->postJson('/api/sensor/store', [
