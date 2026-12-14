@@ -482,6 +482,18 @@ class HydroponicTest extends TestCase
             ->assertJsonValidationErrors('schedule_start_time');
     }
 
+    public function test_control_page_has_media_sub_tabs(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get(route('control'))
+            ->assertOk()
+            ->assertSee('Kontrol Manual')
+            ->assertSee("hydroTab = 'manual'", false)
+            ->assertSee("cocoTab = 'manual'", false)
+            ->assertSee('hydroTab === \'manual\'', false)
+            ->assertSee('cocoTab === \'manual\'', false);
+    }
+
     public function test_control_page_has_hydroponic_schedule_editor(): void
     {
         $this->actingAs(User::factory()->create())

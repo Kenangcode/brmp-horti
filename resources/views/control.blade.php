@@ -22,7 +22,7 @@
 
     <!-- Notifikasi feedback ditampilkan via pop up ringan (SweetAlert2) -->
 
-    <div x-data="{ tab: 'hidroponik', autoOpen: false, savingAuto: false, started: {{ $setting->started_at ? 'true' : 'false' }}, running: {{ $setting->is_running ? 'true' : 'false' }}, cocoOpen: false, savingCoco: false, cocoStarted: {{ $cocopeat->started_at ? 'true' : 'false' }}, cocoRunning: {{ $cocopeat->is_running ? 'true' : 'false' }} }"
+    <div x-data="{ tab: 'hidroponik', hydroTab: 'auto', cocoTab: 'auto', autoOpen: false, savingAuto: false, started: {{ $setting->started_at ? 'true' : 'false' }}, running: {{ $setting->is_running ? 'true' : 'false' }}, cocoOpen: false, savingCoco: false, cocoStarted: {{ $cocopeat->started_at ? 'true' : 'false' }}, cocoRunning: {{ $cocopeat->is_running ? 'true' : 'false' }} }"
         @hydro-state.window="running = $event.detail.running"
         @hydro-started.window="started = $event.detail.started"
         @coco-state.window="cocoRunning = $event.detail.running"
@@ -42,7 +42,21 @@
         </div>
 
         <!-- TAB: HIDROPONIK (Dosing Pump) -->
-        <div x-show="tab === 'hidroponik'" class="grid grid-cols-1 xl:grid-cols-12 gap-4 xl:gap-5 items-stretch">
+        <div x-show="tab === 'hidroponik'" class="grid grid-cols-1 xl:grid-cols-12 gap-4 xl:gap-5 items-start">
+
+            {{-- Sub-tab: Mode Otomatis / Kontrol Manual --}}
+            <div class="xl:col-span-12 flex flex-wrap items-center gap-2">
+                <div class="inline-flex p-0.5 rounded-xl bg-brandBg border border-brandBorder">
+                    <button type="button" @click="hydroTab = 'auto'"
+                        :class="hydroTab === 'auto' ? 'bg-brandGreen text-white shadow-sm' : 'text-brandMuted hover:text-brandText'"
+                        class="px-3 py-1.5 rounded-lg text-[11px] font-semibold transition">Mode Otomatis</button>
+                    <button type="button" @click="hydroTab = 'manual'"
+                        :class="hydroTab === 'manual' ? 'bg-brandGreen text-white shadow-sm' : 'text-brandMuted hover:text-brandText'"
+                        class="px-3 py-1.5 rounded-lg text-[11px] font-semibold transition">Kontrol Manual</button>
+                </div>
+                <p class="text-[10px] text-brandMuted" x-show="hydroTab === 'auto'">Parameter closed-loop &amp; jadwal dosing AB Mix.</p>
+                <p class="text-[10px] text-brandMuted" x-show="hydroTab === 'manual'" x-cloak>Eksekusi dosing pompa A / B / A+B.</p>
+            </div>
             <!-- Mode Operasi -->
             <div class="modern-card p-5 sm:p-6 xl:col-span-7 flex flex-col">
                 <div class="mb-4">
@@ -104,42 +118,46 @@
             <div class="flex flex-col gap-4 xl:col-span-5">
 
                 <!-- Dosing Manual -->
-                <div id="card-hydro-dose" class="modern-card p-5 sm:p-6 flex flex-col opacity-50 transition-all duration-300">
+                <div id="card-hydro-dose" x-show="hydroTab === 'manual'" x-cloak
+                    class="modern-card p-5 sm:p-7 flex flex-col opacity-50 transition-all duration-300">
                     <div class="mb-4">
                         <div class="min-w-0">
-                            <h3 class="font-semibold text-sm text-brandText">Dosing Manual</h3>
+                            <h3 class="font-semibold text-base text-brandText">Dosing Manual</h3>
                             <p class="text-[11px] text-brandMuted mt-0.5">Jalankan pompa A, B, atau A+B saat mode manual.</p>
                         </div>
                     </div>
-                    <div class="space-y-3">
-                        <div class="grid grid-cols-3 gap-2">
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-3 gap-2.5">
                             <label class="cursor-pointer">
                                 <input type="radio" name="hydro-pump" value="A" checked disabled class="sr-only peer">
-                                <div class="py-2 text-center text-xs font-semibold rounded-xl border border-brandBorder bg-white text-brandMuted peer-checked:bg-brandGreen peer-checked:text-white peer-checked:border-brandGreen">Pump A</div>
+                                <div class="py-3 text-center text-sm font-semibold rounded-xl border border-brandBorder bg-white text-brandMuted peer-checked:bg-brandGreen peer-checked:text-white peer-checked:border-brandGreen">Pump A</div>
                             </label>
                             <label class="cursor-pointer">
                                 <input type="radio" name="hydro-pump" value="B" disabled class="sr-only peer">
-                                <div class="py-2 text-center text-xs font-semibold rounded-xl border border-brandBorder bg-white text-brandMuted peer-checked:bg-brandGreen peer-checked:text-white peer-checked:border-brandGreen">Pump B</div>
+                                <div class="py-3 text-center text-sm font-semibold rounded-xl border border-brandBorder bg-white text-brandMuted peer-checked:bg-brandGreen peer-checked:text-white peer-checked:border-brandGreen">Pump B</div>
                             </label>
                             <label class="cursor-pointer">
                                 <input type="radio" name="hydro-pump" value="AB" disabled class="sr-only peer">
-                                <div class="py-2 text-center text-xs font-semibold rounded-xl border border-brandBorder bg-white text-brandMuted peer-checked:bg-brandGreen peer-checked:text-white peer-checked:border-brandGreen">A + B</div>
+                                <div class="py-3 text-center text-sm font-semibold rounded-xl border border-brandBorder bg-white text-brandMuted peer-checked:bg-brandGreen peer-checked:text-white peer-checked:border-brandGreen">A + B</div>
                             </label>
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-brandMuted mb-1">Durasi pompa aktif (1-10 detik):</label>
+                            <label class="block text-xs font-semibold text-brandMuted mb-1.5">Durasi pompa aktif (1-10 detik):</label>
                             <div class="flex gap-2">
-                                <input type="number" id="hydro-dose-duration" value="3" min="1" max="10" disabled class="w-full px-3 py-1.5 bg-brandBg border border-brandBorder rounded-xl text-xs text-brandText focus:outline-none focus:border-brandGreen font-medium disabled:cursor-not-allowed">
-                                <button onclick="triggerDose()" disabled class="interactive-btn px-3.5 py-1.5 bg-brandGreen text-white text-xs font-semibold rounded-xl whitespace-nowrap disabled:cursor-not-allowed">
+                                <input type="number" id="hydro-dose-duration" value="3" min="1" max="10" disabled
+                                    class="w-full px-3 py-2.5 bg-brandBg border border-brandBorder rounded-xl text-sm text-brandText focus:outline-none focus:border-brandGreen font-medium disabled:cursor-not-allowed">
+                                <button onclick="triggerDose()" disabled
+                                    class="interactive-btn px-5 py-2.5 bg-brandGreen text-white text-sm font-semibold rounded-xl whitespace-nowrap disabled:cursor-not-allowed">
                                     Jalankan
                                 </button>
                             </div>
                         </div>
                     </div>
+                    <p class="text-[11px] text-brandMuted mt-4">Aktif saat alat menyala pada mode Manual.</p>
                 </div>
 
                 <!-- Parameter Closed-Loop -->
-                <div id="card-hydro-params" class="modern-card p-5 sm:p-6 transition-all duration-300 {{ $setting->mode === 'auto' ? 'opacity-50' : '' }}">
+                <div id="card-hydro-params" x-show="hydroTab === 'auto'" class="modern-card p-5 sm:p-6 transition-all duration-300 {{ $setting->mode === 'auto' ? 'opacity-50' : '' }}">
                     <div class="mb-4">
                         <div class="min-w-0">
                             <h3 class="font-semibold text-sm text-brandText">Setting Parameter</h3>
@@ -167,7 +185,7 @@
 
             <!-- Jadwal Dosing AB Mix (dapat diubah kapan saja) -->
             @php($hydroSchInterval = $setting->scheduleIntervalForForm())
-            <div id="card-hydro-schedule" class="modern-card p-5 sm:p-6 xl:col-span-12">
+            <div id="card-hydro-schedule" x-show="hydroTab === 'auto'" class="modern-card p-5 sm:p-6 xl:col-span-12">
                 <div class="flex items-start justify-between gap-3 mb-4">
                     <div class="flex items-start gap-3">
                         <div class="w-10 h-10 rounded-xl bg-emerald-50 text-brandGreen border border-emerald-100 flex items-center justify-center shrink-0">
@@ -579,6 +597,20 @@
         <!-- TAB: COCOPEAT (kontrol irigasi) -->
         <div x-show="tab === 'cocopeat'" x-cloak class="grid grid-cols-1 xl:grid-cols-12 gap-4 xl:gap-5 items-start">
 
+            {{-- Sub-tab: Mode Otomatis / Kontrol Manual --}}
+            <div class="xl:col-span-12 flex flex-wrap items-center gap-2">
+                <div class="inline-flex p-0.5 rounded-xl bg-brandBg border border-brandBorder">
+                    <button type="button" @click="cocoTab = 'auto'"
+                        :class="cocoTab === 'auto' ? 'bg-brandGreen text-white shadow-sm' : 'text-brandMuted hover:text-brandText'"
+                        class="px-3 py-1.5 rounded-lg text-[11px] font-semibold transition">Mode Otomatis</button>
+                    <button type="button" @click="cocoTab = 'manual'"
+                        :class="cocoTab === 'manual' ? 'bg-brandGreen text-white shadow-sm' : 'text-brandMuted hover:text-brandText'"
+                        class="px-3 py-1.5 rounded-lg text-[11px] font-semibold transition">Kontrol Manual</button>
+                </div>
+                <p class="text-[10px] text-brandMuted" x-show="cocoTab === 'auto'">Threshold, nutrisi toren, dan jadwal penyiraman.</p>
+                <p class="text-[10px] text-brandMuted" x-show="cocoTab === 'manual'" x-cloak>Irigasi &amp; dosing nutrisi manual.</p>
+            </div>
+
             <!-- Mode Operasi -->
             <div class="modern-card p-5 sm:p-6 xl:col-span-7 flex flex-col">
                 <div class="mb-4">
@@ -645,62 +677,66 @@
 
 
                 <!-- Jalankan Irigasi Secara Manual -->
-                <div id="card-coco-pump" class="modern-card p-5 sm:p-6 flex flex-col opacity-50 transition-all duration-300">
+                <div id="card-coco-pump" x-show="cocoTab === 'manual'" x-cloak
+                    class="modern-card p-5 sm:p-7 flex flex-col opacity-50 transition-all duration-300">
                     <div class="mb-4">
                         <div class="min-w-0">
-                            <h3 class="font-semibold text-sm text-brandText">Jalankan Irigasi Secara Manual</h3>
+                            <h3 class="font-semibold text-base text-brandText">Jalankan Irigasi Secara Manual</h3>
                             <p class="text-[11px] text-brandMuted mt-0.5">Buka atau tutup solenoid valve irigasi secara langsung.</p>
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-2.5">
-                        <button type="button" onclick="setCocopeatPump('on')" class="interactive-btn py-2.5 bg-brandGreen text-white font-semibold text-xs rounded-xl shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button" onclick="setCocopeatPump('on')" class="interactive-btn py-3.5 bg-brandGreen text-white font-semibold text-sm rounded-xl shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
                             Nyalakan
                         </button>
-                        <button type="button" onclick="setCocopeatPump('off')" class="interactive-btn py-2.5 bg-brandAlert text-white font-semibold text-xs rounded-xl shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+                        <button type="button" onclick="setCocopeatPump('off')" class="interactive-btn py-3.5 bg-brandAlert text-white font-semibold text-sm rounded-xl shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
                             Matikan
                         </button>
                     </div>
-                    <p class="text-[11px] text-brandMuted mt-3">Aktif saat mode manual. Tombol dinonaktifkan pada mode otomatis.</p>
+                    <p class="text-[11px] text-brandMuted mt-4">Aktif saat alat menyala pada mode Manual.</p>
                 </div>
 
                 <!-- Dosing Nutrisi Manual (pompa A/B ke toren) -->
-                <div id="card-coco-dose" class="modern-card p-5 sm:p-6 flex flex-col opacity-50 transition-all duration-300">
+                <div id="card-coco-dose" x-show="cocoTab === 'manual'" x-cloak
+                    class="modern-card p-5 sm:p-7 flex flex-col opacity-50 transition-all duration-300">
                     <div class="mb-4">
                         <div class="min-w-0">
-                            <h3 class="font-semibold text-sm text-brandText">Dosing Nutrisi Manual</h3>
+                            <h3 class="font-semibold text-base text-brandText">Dosing Nutrisi Manual</h3>
                             <p class="text-[11px] text-brandMuted mt-0.5">Suntik nutrisi A, B, atau A+B ke toren saat mode manual.</p>
                         </div>
                     </div>
-                    <div class="space-y-3">
-                        <div class="grid grid-cols-3 gap-2">
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-3 gap-2.5">
                             <label class="cursor-pointer">
                                 <input type="radio" name="coco-nutrient-pump" value="A" checked disabled class="sr-only peer">
-                                <div class="py-2 text-center text-xs font-semibold rounded-xl border border-brandBorder bg-white text-brandMuted peer-checked:bg-brandGreen peer-checked:text-white peer-checked:border-brandGreen">Pump A</div>
+                                <div class="py-3 text-center text-sm font-semibold rounded-xl border border-brandBorder bg-white text-brandMuted peer-checked:bg-brandGreen peer-checked:text-white peer-checked:border-brandGreen">Pump A</div>
                             </label>
                             <label class="cursor-pointer">
                                 <input type="radio" name="coco-nutrient-pump" value="B" disabled class="sr-only peer">
-                                <div class="py-2 text-center text-xs font-semibold rounded-xl border border-brandBorder bg-white text-brandMuted peer-checked:bg-brandGreen peer-checked:text-white peer-checked:border-brandGreen">Pump B</div>
+                                <div class="py-3 text-center text-sm font-semibold rounded-xl border border-brandBorder bg-white text-brandMuted peer-checked:bg-brandGreen peer-checked:text-white peer-checked:border-brandGreen">Pump B</div>
                             </label>
                             <label class="cursor-pointer">
                                 <input type="radio" name="coco-nutrient-pump" value="AB" disabled class="sr-only peer">
-                                <div class="py-2 text-center text-xs font-semibold rounded-xl border border-brandBorder bg-white text-brandMuted peer-checked:bg-brandGreen peer-checked:text-white peer-checked:border-brandGreen">A + B</div>
+                                <div class="py-3 text-center text-sm font-semibold rounded-xl border border-brandBorder bg-white text-brandMuted peer-checked:bg-brandGreen peer-checked:text-white peer-checked:border-brandGreen">A + B</div>
                             </label>
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-brandMuted mb-1">Durasi pompa aktif (1-10 detik):</label>
+                            <label class="block text-xs font-semibold text-brandMuted mb-1.5">Durasi pompa aktif (1-10 detik):</label>
                             <div class="flex gap-2">
-                                <input type="number" id="coco-dose-duration" value="3" min="1" max="10" disabled class="w-full px-3 py-1.5 bg-brandBg border border-brandBorder rounded-xl text-xs text-brandText focus:outline-none focus:border-brandGreen font-medium disabled:cursor-not-allowed">
-                                <button onclick="triggerCocopeatDose()" disabled class="interactive-btn px-3.5 py-1.5 bg-brandGreen text-white text-xs font-semibold rounded-xl whitespace-nowrap disabled:cursor-not-allowed">
+                                <input type="number" id="coco-dose-duration" value="3" min="1" max="10" disabled
+                                    class="w-full px-3 py-2.5 bg-brandBg border border-brandBorder rounded-xl text-sm text-brandText focus:outline-none focus:border-brandGreen font-medium disabled:cursor-not-allowed">
+                                <button onclick="triggerCocopeatDose()" disabled
+                                    class="interactive-btn px-5 py-2.5 bg-brandGreen text-white text-sm font-semibold rounded-xl whitespace-nowrap disabled:cursor-not-allowed">
                                     Jalankan
                                 </button>
                             </div>
                         </div>
                     </div>
-                    <p class="text-[11px] text-brandMuted mt-3">Nutrisi masuk ke toren. Beri jeda 1-2 menit agar larut sebelum irigasi berikutnya.</p>
+                    <p class="text-[11px] text-brandMuted mt-4">Nutrisi masuk ke toren. Beri jeda 1-2 menit agar larut sebelum irigasi berikutnya.</p>
                 </div>
 
                 <!-- Nutrisi Toren: parameter closed-loop TDS -->
-                <div id="card-coco-nutrisi" class="modern-card p-5 sm:p-6 transition-all duration-300 opacity-50">
+                <div id="card-coco-nutrisi" x-show="cocoTab === 'auto'" class="modern-card p-5 sm:p-6 transition-all duration-300 opacity-50">
                     <div class="mb-4">
                         <div class="min-w-0">
                             <h3 class="font-semibold text-sm text-brandText">Nutrisi Toren (Closed-Loop TDS)</h3>
@@ -732,7 +768,7 @@
                 </div>
 
                 <!-- Parameter Otomatis (Threshold) -->
-                <div id="card-coco-threshold" class="modern-card p-5 sm:p-6 transition-all duration-300 {{ $cocopeat->mode === 'auto' ? 'opacity-50' : '' }}">
+                <div id="card-coco-threshold" x-show="cocoTab === 'auto'" class="modern-card p-5 sm:p-6 transition-all duration-300 {{ $cocopeat->mode === 'auto' ? 'opacity-50' : '' }}">
                     <div class="mb-4">
                         <div class="min-w-0">
                             <h3 class="font-semibold text-sm text-brandText">Parameter Otomatis (Threshold)</h3>
@@ -760,7 +796,7 @@
 
             <!-- Jadwal Penyiraman Otomatis -->
             @php($cocoInterval = $cocopeat->scheduleIntervalForForm())
-            <div id="card-coco-schedule" class="modern-card p-5 sm:p-6 xl:col-span-12">
+            <div id="card-coco-schedule" x-show="cocoTab === 'auto'" class="modern-card p-5 sm:p-6 xl:col-span-12">
                 <div class="flex items-start justify-between gap-3 mb-4">
                     <div class="flex items-start gap-3">
                         <div>
