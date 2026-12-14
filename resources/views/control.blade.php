@@ -577,7 +577,7 @@
         </div>
 
         <!-- TAB: COCOPEAT (kontrol irigasi) -->
-        <div x-show="tab === 'cocopeat'" x-cloak class="grid grid-cols-1 xl:grid-cols-12 gap-4 xl:gap-5 items-stretch">
+        <div x-show="tab === 'cocopeat'" x-cloak class="grid grid-cols-1 xl:grid-cols-12 gap-4 xl:gap-5 items-start">
 
             <!-- Mode Operasi -->
             <div class="modern-card p-5 sm:p-6 xl:col-span-7 flex flex-col">
@@ -644,12 +644,12 @@
             <div class="flex flex-col gap-4 xl:col-span-5">
 
 
-                <!-- Eksekusi Pompa Manual -->
+                <!-- Jalankan Irigasi Secara Manual -->
                 <div id="card-coco-pump" class="modern-card p-5 sm:p-6 flex flex-col opacity-50 transition-all duration-300">
                     <div class="mb-4">
                         <div class="min-w-0">
-                            <h3 class="font-semibold text-sm text-brandText">Eksekusi Pompa Manual</h3>
-                            <p class="text-[11px] text-brandMuted mt-0.5">Nyalakan atau matikan pompa secara langsung.</p>
+                            <h3 class="font-semibold text-sm text-brandText">Jalankan Irigasi Secara Manual</h3>
+                            <p class="text-[11px] text-brandMuted mt-0.5">Buka atau tutup solenoid valve irigasi secara langsung.</p>
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-2.5">
