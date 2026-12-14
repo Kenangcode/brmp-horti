@@ -21,6 +21,9 @@ class CocopeatSetting extends Model
         'threshold_humidity',
         'threshold_temperature',
         'pump_manual_state',
+        'setpoint_ppm',
+        'hysteresis_ppm',
+        'dose_duration_seconds',
     ];
 
     protected function casts(): array
@@ -34,6 +37,9 @@ class CocopeatSetting extends Model
             'schedule_duration_seconds' => 'integer',
             'threshold_humidity' => 'integer',
             'threshold_temperature' => 'integer',
+            'setpoint_ppm' => 'integer',
+            'hysteresis_ppm' => 'integer',
+            'dose_duration_seconds' => 'integer',
         ];
     }
 
@@ -54,6 +60,9 @@ class CocopeatSetting extends Model
             'threshold_humidity' => 40,
             'threshold_temperature' => 32,
             'pump_manual_state' => 'off',
+            'setpoint_ppm' => 1000,
+            'hysteresis_ppm' => 50,
+            'dose_duration_seconds' => 3,
         ]);
     }
 

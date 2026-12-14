@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\ValidatesSchedule;
 use App\Models\CocopeatSetting;
+use App\Models\DosingCommand;
 use App\Models\SensorData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -74,6 +75,9 @@ class CocopeatController extends Controller
                 'plant_label' => $setting->plantLabel(),
                 'threshold_humidity' => $setting->threshold_humidity,
                 'threshold_temperature' => $setting->threshold_temperature,
+                'setpoint_ppm' => $setting->setpoint_ppm,
+                'hysteresis_ppm' => $setting->hysteresis_ppm,
+                'dose_duration_seconds' => $setting->dose_duration_seconds,
                 'schedule_summary' => $setting->scheduleSummary(),
             ],
             'latest' => SensorData::where('type', 'cocopeat')->latest()->first(),
@@ -88,6 +92,9 @@ class CocopeatController extends Controller
             'pump_manual_state' => ['sometimes', Rule::in(['on', 'off'])],
             'threshold_humidity' => ['sometimes', 'integer', 'min:0', 'max:100'],
             'threshold_temperature' => ['sometimes', 'integer', 'min:0', 'max:100'],
+            'setpoint_ppm' => ['sometimes', 'integer', 'min:100', 'max:3000'],
+            'hysteresis_ppm' => ['sometimes', 'integer', 'min:10', 'max:500'],
+            'dose_duration_seconds' => ['sometimes', 'integer', 'min:1', 'max:10'],
             'plant_variety' => [
                 'sometimes',
                 'string',
@@ -151,5 +158,45 @@ class CocopeatController extends Controller
             'setting' => $setting->fresh(),
             'schedule_summary' => $setting->scheduleSummary(),
         ]);
+    }
+
+    /**
+     * Antrikan perintah dosing nutrisi manual ke toren untuk media cocopeat.
+     * Hanya diizinkan saat alat menyala pada mode manual, dan hanya satu
+     * perintah aktif pada satu waktu agar pompa tidak bertumpuk.
+     */
+    public function dose(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'pump' => ['required', Rule::in(['A', 'B', 'AB'])],
+            'duration_seconds' => ['required', 'integer', 'min:1', 'max:10'],
+        ]);
+
+        $setting = CocopeatSetting::current();
+
+        if ($setting->mode !== 'manual' || ! $setting->is_running) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Dosing nutrisi hanya dapat dijalankan saat alat menyala dan berada pada Mode Manual.',
+            ], 422);
+        }
+
+        if (DosingCommand::where('media', 'cocopeat')
+            ->whereIn('status', ['pending', 'sent'])
+            ->where('created_at', '>=', now()->subMinute())
+            ->exists()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Masih ada perintah dosing yang belum selesai. Tunggu sebentar.',
+            ], 409);
+        }
+
+        $command = DosingCommand::create($validated + [
+            'media' => 'cocopeat',
+            'user_id' => $request->user()->id,
+            'status' => 'pending',
+        ]);
+
+        return response()->json(['status' => 'success', 'command' => $command], 201);
     }
 }

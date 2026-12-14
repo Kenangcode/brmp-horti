@@ -663,6 +663,74 @@
                     <p class="text-[11px] text-brandMuted mt-3">Aktif saat mode manual. Tombol dinonaktifkan pada mode otomatis.</p>
                 </div>
 
+                <!-- Dosing Nutrisi Manual (pompa A/B ke toren) -->
+                <div id="card-coco-dose" class="modern-card p-5 sm:p-6 flex flex-col opacity-50 transition-all duration-300">
+                    <div class="mb-4">
+                        <div class="min-w-0">
+                            <h3 class="font-semibold text-sm text-brandText">Dosing Nutrisi Manual</h3>
+                            <p class="text-[11px] text-brandMuted mt-0.5">Suntik nutrisi A, B, atau A+B ke toren saat mode manual.</p>
+                        </div>
+                    </div>
+                    <div class="space-y-3">
+                        <div class="grid grid-cols-3 gap-2">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="coco-nutrient-pump" value="A" checked disabled class="sr-only peer">
+                                <div class="py-2 text-center text-xs font-semibold rounded-xl border border-brandBorder bg-white text-brandMuted peer-checked:bg-brandGreen peer-checked:text-white peer-checked:border-brandGreen">Pump A</div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="coco-nutrient-pump" value="B" disabled class="sr-only peer">
+                                <div class="py-2 text-center text-xs font-semibold rounded-xl border border-brandBorder bg-white text-brandMuted peer-checked:bg-brandGreen peer-checked:text-white peer-checked:border-brandGreen">Pump B</div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="coco-nutrient-pump" value="AB" disabled class="sr-only peer">
+                                <div class="py-2 text-center text-xs font-semibold rounded-xl border border-brandBorder bg-white text-brandMuted peer-checked:bg-brandGreen peer-checked:text-white peer-checked:border-brandGreen">A + B</div>
+                            </label>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-brandMuted mb-1">Durasi pompa aktif (1-10 detik):</label>
+                            <div class="flex gap-2">
+                                <input type="number" id="coco-dose-duration" value="3" min="1" max="10" disabled class="w-full px-3 py-1.5 bg-brandBg border border-brandBorder rounded-xl text-xs text-brandText focus:outline-none focus:border-brandGreen font-medium disabled:cursor-not-allowed">
+                                <button onclick="triggerCocopeatDose()" disabled class="interactive-btn px-3.5 py-1.5 bg-brandGreen text-white text-xs font-semibold rounded-xl whitespace-nowrap disabled:cursor-not-allowed">
+                                    Jalankan
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-brandMuted mt-3">Nutrisi masuk ke toren. Beri jeda 1-2 menit agar larut sebelum irigasi berikutnya.</p>
+                </div>
+
+                <!-- Nutrisi Toren: parameter closed-loop TDS -->
+                <div id="card-coco-nutrisi" class="modern-card p-5 sm:p-6 transition-all duration-300 opacity-50">
+                    <div class="mb-4">
+                        <div class="min-w-0">
+                            <h3 class="font-semibold text-sm text-brandText">Nutrisi Toren (Closed-Loop TDS)</h3>
+                            <p class="text-[11px] text-brandMuted mt-0.5">Pompa A+B menyuntik saat TDS toren di bawah batas ini.</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 gap-3">
+                        <div>
+                            <label for="coco-setpoint" class="block text-xs font-semibold text-brandMuted mb-1">Setpoint nutrisi toren (PPM)</label>
+                            <input id="coco-setpoint" type="number" min="100" max="3000" value="{{ $cocopeat->setpoint_ppm }}" disabled
+                                class="w-full px-3 py-2 bg-brandBg border border-brandBorder rounded-xl text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen disabled:cursor-not-allowed">
+                        </div>
+                        <div>
+                            <label for="coco-hysteresis" class="block text-xs font-semibold text-brandMuted mb-1">Histeresis bawah (PPM)</label>
+                            <input id="coco-hysteresis" type="number" min="10" max="500" value="{{ $cocopeat->hysteresis_ppm }}" disabled
+                                class="w-full px-3 py-2 bg-brandBg border border-brandBorder rounded-xl text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen disabled:cursor-not-allowed">
+                        </div>
+                        <div>
+                            <label for="coco-dose-auto" class="block text-xs font-semibold text-brandMuted mb-1">Durasi injeksi otomatis (detik)</label>
+                            <input id="coco-dose-auto" type="number" min="1" max="10" value="{{ $cocopeat->dose_duration_seconds }}" disabled
+                                class="w-full px-3 py-2 bg-brandBg border border-brandBorder rounded-xl text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen disabled:cursor-not-allowed">
+                        </div>
+                        <button type="button" onclick="saveCocopeatNutrient()" disabled
+                            class="interactive-btn w-full px-3.5 py-2 bg-brandGreen text-white text-xs font-semibold rounded-xl whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">
+                            Simpan Parameter Nutrisi
+                        </button>
+                        <p class="text-[10px] text-brandMuted">Contoh: setpoint 1000 &amp; histeresis 50 → injeksi dimulai saat TDS &lt; 950 PPM.</p>
+                    </div>
+                </div>
+
                 <!-- Parameter Otomatis (Threshold) -->
                 <div id="card-coco-threshold" class="modern-card p-5 sm:p-6 transition-all duration-300 {{ $cocopeat->mode === 'auto' ? 'opacity-50' : '' }}">
                     <div class="mb-4">
@@ -1153,6 +1221,7 @@
             // ===== Kontrol Irigasi Cocopeat =====
             const COCOPEAT = {
                 settingsUrl: "{{ route('cocopeat.settings') }}",
+                doseUrl: "{{ route('cocopeat.dose') }}",
                 harvestUrl: "{{ route('plant-log.harvest') }}",
                 mode: "{{ $cocopeat->mode }}",
                 plant: "{{ $cocopeat->plant_variety }}",
@@ -1348,6 +1417,15 @@
                 pumpCard.classList.toggle('opacity-50', !manual || !COCOPEAT.running);
                 pumpCard.querySelectorAll('button').forEach(button => button.disabled = !manual || !COCOPEAT.running);
 
+                // Dosing nutrisi ke toren & parameter nutrisi: hanya saat manual dan alat menyala.
+                ['card-coco-dose', 'card-coco-nutrisi'].forEach(id => {
+                    const card = document.getElementById(id);
+                    if (!card) return;
+                    const locked = !manual || !COCOPEAT.running;
+                    card.classList.toggle('opacity-50', locked);
+                    card.querySelectorAll('input, button').forEach(el => el.disabled = locked);
+                });
+
                 const pumpText = document.getElementById('coco-pump-text');
                 pumpText.innerText = COCOPEAT.pump === 'on' ? 'Pompa ON (manual)' : 'Pompa OFF (standby)';
                 pumpText.className = `text-xs font-bold mt-0.5 ${COCOPEAT.pump === 'on' ? 'text-brandGreen' : 'text-brandMuted'}`;
@@ -1449,6 +1527,59 @@
                 } catch (e) {
                     showToast(e.message, 'info');
                 }
+            }
+
+            async function saveCocopeatNutrient() {
+                const setpoint = parseInt(document.getElementById('coco-setpoint').value, 10);
+                const hysteresis = parseInt(document.getElementById('coco-hysteresis').value, 10);
+                const duration = parseInt(document.getElementById('coco-dose-auto').value, 10);
+
+                if (![setpoint, hysteresis, duration].every(value => Number.isFinite(value))) {
+                    showToast('Lengkapi setpoint, histeresis, dan durasi injeksi.', 'info');
+                    return;
+                }
+
+                try {
+                    const data = await hydroPost(COCOPEAT.settingsUrl, {
+                        setpoint_ppm: setpoint,
+                        hysteresis_ppm: hysteresis,
+                        dose_duration_seconds: duration,
+                    });
+                    syncCocopeatForms(data.setting);
+                    showToast(
+                        `Parameter nutrisi disimpan. TDS < ${setpoint - hysteresis} PPM → injeksi ${duration} detik.`,
+                        'success'
+                    );
+                } catch (e) {
+                    showToast(e.message, 'info');
+                }
+            }
+
+            function triggerCocopeatDose() {
+                const pump = document.querySelector('input[name="coco-nutrient-pump"]:checked')?.value ?? 'A';
+                const duration = parseInt(document.getElementById('coco-dose-duration').value, 10);
+                const label = pump === 'AB' ? 'Pump A + B' : `Pump ${pump}`;
+
+                Swal.fire({
+                    title: 'Suntik Nutrisi ke Toren?',
+                    text: `${label} akan menyuntik nutrisi pekat selama ${duration} detik.`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#2E6C31',
+                    cancelButtonColor: '#6B7280',
+                    confirmButtonText: 'Ya, Jalankan!',
+                    cancelButtonText: 'Batal',
+                    reverseButtons: true,
+                    customClass: { popup: 'rounded-2xl' }
+                }).then(async (result) => {
+                    if (!result.isConfirmed) return;
+                    try {
+                        await hydroPost(COCOPEAT.doseUrl, { pump, duration_seconds: duration });
+                        showToast('Perintah dosing nutrisi dikirim. Menunggu ESP32.', 'success');
+                    } catch (e) {
+                        showToast(e.message, 'info');
+                    }
+                });
             }
 
             async function resumeCocopeatAuto() {
@@ -1631,6 +1762,11 @@
                 if (temp) temp.value = setting.threshold_temperature;
                 if (popHum) popHum.value = setting.threshold_humidity;
                 if (popTemp) popTemp.value = setting.threshold_temperature;
+
+                ['coco-setpoint', 'coco-hysteresis', 'coco-dose-auto'].forEach((id, i) => {
+                    const el = document.getElementById(id);
+                    if (el) el.value = [setting.setpoint_ppm, setting.hysteresis_ppm, setting.dose_duration_seconds][i];
+                });
 
                 if (setting.plant_variety) {
                     COCOPEAT.plant = setting.plant_variety;

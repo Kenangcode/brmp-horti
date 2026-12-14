@@ -122,6 +122,39 @@ uint32_t lastWifiTryMs = 0;
 uint32_t lastIrrigationEpoch = 0;
 String lastConfigSignature = "";   // agar log [CONFIG] hanya muncul saat berubah
 
+// ==================== State dosing nutrisi (pompa A/B ke toren) ====================
+// Parameter closed-loop dari server.
+int setpointPpm = 1000;
+int hysteresisPpm = 50;
+int doseDurationSec = 3;
+
+// Pengaman dosing.
+static const uint32_t DOSING_LOCKOUT_MS = 5000;       // jeda antar injeksi
+static const uint32_t AUTO_DOSE_COOLDOWN_MS = 60000;  // jeda antar injeksi otomatis
+static const uint32_t MIXING_DELAY_MS = 90000;        // tahan irigasi agar nutrisi larut
+static const float AUTO_MIN_TDS = 50.0f;              // di bawah ini sensor dianggap rusak
+
+bool tdsValid = false;
+
+bool dosingActive = false;
+bool doseA = false;
+bool doseB = false;
+uint32_t dosingStopMs = 0;
+uint32_t dosingLockoutUntilMs = 0;
+uint32_t nextAutoDoseMs = 0;
+uint32_t mixingUntilMs = 0;
+
+long doseCommandId = -1;
+String doseSource = "auto";
+int doseSeconds = 0;
+float dosePpmBefore = 0.0f;
+
+// Perintah manual dari web yang belum tereksekusi (ditahan agar tidak hilang).
+bool hasPendingDose = false;
+long pendingDoseId = -1;
+String pendingDosePump = "AB";
+int pendingDoseSeconds = 0;
+
 // ==================== Helper umum ====================
 String apiBase() {
   return String(SERVER_BASE_URL);
@@ -331,6 +364,8 @@ void kirimDataSensor() {
   doc["kelembapan_tanah"] = soilMinPct;
   doc["tds_ppm"] = tdsPPM;
   doc["pompa_aktif"] = valveOpen;
+  doc["dosing_a_aktif"] = doseA;
+  doc["dosing_b_aktif"] = doseB;
 
   String body;
   serializeJson(doc, body);
@@ -356,6 +391,9 @@ void terapkanKonfigurasi(JsonVariant data) {
 
   bacaInt(data, "threshold_humidity", thresholdHumidity);
   bacaInt(data, "threshold_temperature", thresholdTemperature);
+  bacaInt(data, "setpoint_ppm", setpointPpm);
+  bacaInt(data, "hysteresis_ppm", hysteresisPpm);
+  bacaInt(data, "dose_duration_seconds", doseDurationSec);
 
   JsonVariant jadwal = data["schedule"];
   if (!jadwal.isNull()) {
@@ -379,6 +417,33 @@ void terapkanKonfigurasi(JsonVariant data) {
   if (scheduleDurationSec > MAX_WATER_SECONDS) scheduleDurationSec = MAX_WATER_SECONDS;
   if (thresholdHumidity < 0) thresholdHumidity = 0;
   if (thresholdHumidity > 100) thresholdHumidity = 100;
+
+  // Parameter nutrisi toren.
+  if (setpointPpm < 100) setpointPpm = 100;
+  if (setpointPpm > 3000) setpointPpm = 3000;
+  if (hysteresisPpm < 10) hysteresisPpm = 10;
+  if (hysteresisPpm > 500) hysteresisPpm = 500;
+  if (doseDurationSec < 1) doseDurationSec = 1;
+  if (doseDurationSec > 10) doseDurationSec = 10;
+
+  // Perintah dosing manual dari web (hanya diterima saat mode manual & alat menyala).
+  JsonVariant perintah = data["command"];
+  if (!perintah.isNull()) {
+    const int seconds = perintah["duration_seconds"] | 0;
+    const String pump = perintah["pump"].as<String>();
+
+    if (seconds >= 1 && (pump == "A" || pump == "B" || pump == "AB")) {
+      pendingDoseId = perintah["id"] | -1;
+      pendingDosePump = pump;
+      pendingDoseSeconds = seconds > 10 ? 10 : seconds;
+      hasPendingDose = true;
+
+      Serial.printf("[DOSING] perintah web #%ld diterima: %s %d dtk\n",
+                    pendingDoseId, pendingDosePump.c_str(), pendingDoseSeconds);
+    } else {
+      Serial.println("[DOSING] perintah web tidak valid, diabaikan");
+    }
+  }
 
   // Log hanya saat berubah, supaya Serial tidak banjir tiap 5 detik.
   const String signature = cocoMode + "/" + String(cocoRunning ? 1 : 0) + "/" + pumpManual;
@@ -436,6 +501,7 @@ void closeValve(const char *reason) {
 // durationMs = 0 berarti menyala tanpa batas waktu (dipakai pompa manual).
 void openValve(uint32_t durationMs, const char *reason) {
   if (valveBusy()) return;
+  if (dosingActive) return;   // jangan mengalirkan air saat nutrisi sedang diinjeksi
 
   setRelay(RELAY_VALVE, true);
   valveOpen = true;
@@ -533,6 +599,7 @@ void maybeAutoControl() {
   if (cocoMode != "auto" || !cocoRunning) return;
   if (!soilValid) return;
   if (valveBusy()) return;
+  if (dosingActive || mixingActive()) return;   // tunggu nutrisi larut di toren
 
   const uint32_t durasiMs = (uint32_t)scheduleDurationSec * 1000UL;
 
@@ -622,6 +689,131 @@ void cetakJamRtc() {
                 n.year(), n.month(), n.day(), n.hour(), n.minute(), n.second());
 }
 
+// ==================== Dosing nutrisi (pompa A/B ke toren) ====================
+bool dosingBusy() {
+  if (dosingActive) return true;
+  if (dosingLockoutUntilMs == 0) return false;
+  return (int32_t)(millis() - dosingLockoutUntilMs) < 0;
+}
+
+bool mixingActive() {
+  if (mixingUntilMs == 0) return false;
+  return (int32_t)(millis() - mixingUntilMs) < 0;
+}
+
+// Lapor satu kali injeksi ke server (dipakai untuk manual maupun otomatis).
+void laporDosing(long commandId, const char *pump, const char *source,
+                 int seconds, float ppmBefore, float ppmAfter) {
+  if (WiFi.status() != WL_CONNECTED) return;
+
+  HTTPClient http;
+  if (!beginRequest(http, "/api/dosing/log")) return;
+
+  http.addHeader("Content-Type", "application/json");
+
+  JsonDocument doc;
+  doc["pump"] = pump;
+  doc["source"] = source;
+  doc["duration_seconds"] = seconds;
+  doc["ppm_before"] = ppmBefore;
+  doc["ppm_after"] = ppmAfter;
+  if (commandId > 0) doc["command_id"] = commandId;
+
+  String body;
+  serializeJson(doc, body);
+
+  const int code = http.POST(body);
+  Serial.printf("[DOSING] lapor %s %s %d dtk -> HTTP %d\n", source, pump, seconds, code);
+  http.end();
+}
+
+void startDosing(bool a, bool b, uint32_t durationMs, long commandId,
+                 const char *source, int seconds, float ppmBefore) {
+  doseA = a;
+  doseB = b;
+  doseCommandId = commandId;
+  doseSource = source;
+  doseSeconds = seconds;
+  dosePpmBefore = ppmBefore;
+
+  setRelay(RELAY_DOSE_A, a);
+  setRelay(RELAY_DOSE_B, b);
+
+  dosingActive = (a || b);
+  dosingStopMs = millis() + durationMs;
+
+  Serial.printf("[DOSING] ON (%s) A=%d B=%d %d dtk\n", source, a ? 1 : 0, b ? 1 : 0, seconds);
+  kirimDataSensor();
+}
+
+void stopDosing(const char *reason) {
+  if (!dosingActive) return;
+
+  // Matikan relay lebih dulu: pompa harus berhenti walau laporan HTTP gagal.
+  setRelay(RELAY_DOSE_A, false);
+  setRelay(RELAY_DOSE_B, false);
+  dosingActive = false;
+
+  const char *pumpLabel = (doseA && doseB) ? "AB" : (doseA ? "A" : "B");
+
+  dosingLockoutUntilMs = millis() + DOSING_LOCKOUT_MS;
+
+  Serial.printf("[DOSING] OFF (%s) %s\n", reason, pumpLabel);
+
+  laporDosing(doseCommandId, pumpLabel, doseSource.c_str(), doseSeconds, dosePpmBefore, tdsPPM);
+
+  // Tahan irigasi otomatis sebentar agar nutrisi larut merata di toren.
+  mixingUntilMs = millis() + MIXING_DELAY_MS;
+
+  if (doseSource == "auto") {
+    nextAutoDoseMs = millis() + AUTO_DOSE_COOLDOWN_MS;
+  }
+
+  doseA = false;
+  doseB = false;
+  doseCommandId = -1;
+  doseSource = "auto";
+  doseSeconds = 0;
+  dosePpmBefore = 0.0f;
+
+  kirimDataSensor();
+}
+
+void serviceDosing() {
+  // 1) Tutup injeksi tepat waktu.
+  if (dosingActive && (int32_t)(millis() - dosingStopMs) >= 0) {
+    stopDosing("durasi habis");
+  }
+
+  // 2) Eksekusi perintah manual yang tersimpan dari web.
+  if (!dosingActive && hasPendingDose && !dosingBusy() && !valveOpen) {
+    hasPendingDose = false;
+
+    const bool a = pendingDosePump.indexOf('A') >= 0;
+    const bool b = pendingDosePump.indexOf('B') >= 0;
+
+    startDosing(a, b, (uint32_t)pendingDoseSeconds * 1000UL,
+                pendingDoseId, "manual", pendingDoseSeconds, tdsPPM);
+  }
+}
+
+// Closed-loop: jaga konsentrasi toren pada setpoint (probe TDS di toren).
+void maybeAutoNutrientDose() {
+  if (cocoMode != "auto" || !cocoRunning) return;
+  if (dosingBusy() || dosingActive || valveOpen) return;
+  if (!tdsValid || tdsPPM < AUTO_MIN_TDS) return;
+
+  const int lowThreshold = setpointPpm - hysteresisPpm;
+  if (tdsPPM >= (float)lowThreshold) return;
+
+  if (nextAutoDoseMs != 0 && (int32_t)(millis() - nextAutoDoseMs) < 0) return;
+
+  Serial.printf("[DOSING] AUTO: TDS %.0f < %d -> injeksi %d dtk\n",
+                tdsPPM, lowThreshold, doseDurationSec);
+
+  startDosing(true, true, (uint32_t)doseDurationSec * 1000UL, -1, "auto", doseDurationSec, tdsPPM);
+}
+
 // ==================== Perintah Serial untuk uji hardware ====================
 // "P3000" -> buka solenoid 3 detik (tanpa lewat web)
 // "POFF"  -> tutup solenoid
@@ -654,6 +846,15 @@ void serviceSerial() {
         syncRtcFromNtp();
       } else if (strcasecmp(serialBuf, "TR") == 0) {
         cetakJamRtc();
+      } else if (toupper(serialBuf[0]) == 'D') {
+        unsigned long ms = strtoul(serialBuf + 1, nullptr, 10);
+        if (ms == 0) ms = 3000;
+        if (ms > 60000) ms = 60000;
+
+        dosingLockoutUntilMs = 0;   // uji manual: abaikan jeda aman
+        hasPendingDose = false;
+        startDosing(true, true, (uint32_t)ms, -1, "manual", (int)(ms / 1000), tdsPPM);
+        Serial.printf("[UJI] D%lu -> pompa A+B %lu ms (relay 26/27)\n", ms, ms);
       } else if (toupper(serialBuf[0]) == 'P') {
         unsigned long ms = strtoul(serialBuf + 1, nullptr, 10);
         if (ms == 0) ms = 3000;
@@ -674,6 +875,7 @@ void serviceSerial() {
 void bacaSensor() {
   tdsRaw = analogRead(TDS_PIN);
   tdsPPM = tdsPpmFromRaw(tdsRaw);
+  tdsValid = (tdsRaw > 5 && tdsRaw < 4090);
 
   int minimum = 100;
   int probeValid = 0;
@@ -694,13 +896,15 @@ void bacaSensor() {
 }
 
 void cetakStatusSerial() {
-  Serial.printf("[STATUS] WiFi=%s RTC=%s DB=%s mode=%s run=%d pompa=%s GPIO%d=%d kelembapan=%d%% ambang=%d%%\n",
+  Serial.printf("[STATUS] WiFi=%s RTC=%s DB=%s mode=%s run=%d valve=%s GPIO%d=%d dosing=%s TDS=%.0f/%d kelembapan=%d%% ambang=%d%%\n",
                 WiFi.status() == WL_CONNECTED ? "OK" : "OFF",
                 rtcOK ? "OK" : "ERR",
                 databaseConnected ? "OK" : "GAGAL",
                 cocoMode.c_str(), cocoRunning ? 1 : 0,
                 valveOpen ? "ON" : "OFF",
                 RELAY_VALVE, digitalRead(RELAY_VALVE),
+                dosingActive ? "ON" : "OFF",
+                tdsPPM, setpointPpm,
                 soilMinPct, thresholdHumidity);
 
   Serial.printf("[SENSOR] TDS raw=%d ppm=%.0f | Soil1 raw=%d %d%% | Soil2 raw=%d %d%% | Soil3 raw=%d %d%%\n",
@@ -796,10 +1000,13 @@ void setup() {
 void loop() {
   const uint32_t nowMs = millis();
 
-  // 0) Perintah uji dari Serial (P3000 / POFF).
+  // 0) Perintah uji dari Serial (P3000 / POFF / D3000).
   serviceSerial();
 
-  // 1) Pompa: tutup tepat waktu lebih dulu, baru tentukan aksi berikutnya.
+  // 1) Dosing nutrisi: tutup injeksi tepat waktu lebih dulu.
+  serviceDosing();
+
+  // 2) Pompa irigasi: tutup tepat waktu, lalu tentukan aksi berikutnya.
   serviceValve();
   serviceManualPump();
 
@@ -816,6 +1023,7 @@ void loop() {
   if (bolehPoll && nowMs - lastPollMs >= POLL_INTERVAL_MS) {
     lastPollMs = nowMs;
     pollingConfig();
+    maybeAutoNutrientDose();
     maybeAutoControl();
   }
 

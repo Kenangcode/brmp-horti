@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\CocopeatSetting;
+use App\Models\DosingCommand;
 use App\Models\SensorData;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -277,5 +278,132 @@ class CocopeatControlTest extends TestCase
     public function test_cocopeat_config_requires_api_key(): void
     {
         $this->getJson('/api/cocopeat/config')->assertUnauthorized();
+    }
+
+    public function test_control_page_shows_cocopeat_nutrient_dosing_panel(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get(route('control'))
+            ->assertOk()
+            ->assertSee('Dosing Nutrisi Manual')
+            ->assertSee('Nutrisi Toren (Closed-Loop TDS)')
+            ->assertSee('coco-setpoint', false)
+            ->assertSee('coco-dose-duration', false)
+            ->assertSee('cocopeat/dose', false);
+    }
+
+    public function test_cocopeat_nutrient_parameters_are_saved_and_exposed(): void
+    {
+        $user = User::factory()->create();
+        CocopeatSetting::current()->update([
+            'mode' => 'manual',
+            'is_running' => true,
+            'started_at' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->postJson(route('cocopeat.settings'), [
+                'setpoint_ppm' => 1100,
+                'hysteresis_ppm' => 40,
+                'dose_duration_seconds' => 4,
+            ])
+            ->assertOk()
+            ->assertJsonPath('setting.setpoint_ppm', 1100)
+            ->assertJsonPath('setting.hysteresis_ppm', 40)
+            ->assertJsonPath('setting.dose_duration_seconds', 4);
+
+        $this->getJson('/api/cocopeat/config', $this->iotHeaders())
+            ->assertOk()
+            ->assertJsonPath('data.setpoint_ppm', 1100)
+            ->assertJsonPath('data.hysteresis_ppm', 40)
+            ->assertJsonPath('data.dose_duration_seconds', 4);
+    }
+
+    public function test_cocopeat_nutrient_parameters_are_validated(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->postJson(route('cocopeat.settings'), ['setpoint_ppm' => 5000])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('setpoint_ppm');
+
+        $this->actingAs($user)
+            ->postJson(route('cocopeat.settings'), ['dose_duration_seconds' => 11])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('dose_duration_seconds');
+    }
+
+    public function test_cocopeat_manual_nutrient_dose_rejected_outside_manual_mode(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->postJson(route('cocopeat.dose'), ['pump' => 'A', 'duration_seconds' => 3])
+            ->assertUnprocessable();
+
+        $this->assertDatabaseCount('dosing_commands', 0);
+    }
+
+    public function test_cocopeat_manual_nutrient_dose_flows_to_device_and_back(): void
+    {
+        $user = User::factory()->create();
+        CocopeatSetting::current()->update([
+            'mode' => 'manual',
+            'is_running' => true,
+            'started_at' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->postJson(route('cocopeat.dose'), ['pump' => 'AB', 'duration_seconds' => 4])
+            ->assertCreated();
+
+        // Perintah kedua saat yang pertama belum selesai harus ditolak
+        $this->actingAs($user)
+            ->postJson(route('cocopeat.dose'), ['pump' => 'A', 'duration_seconds' => 2])
+            ->assertStatus(409);
+
+        $first = $this->getJson('/api/cocopeat/config', $this->iotHeaders())
+            ->assertOk()
+            ->assertJsonPath('data.command.pump', 'AB')
+            ->assertJsonPath('data.command.duration_seconds', 4);
+
+        $commandId = $first->json('data.command.id');
+
+        // Perintah hanya dikirim sekali
+        $this->getJson('/api/cocopeat/config', $this->iotHeaders())
+            ->assertJsonPath('data.command', null);
+
+        // ESP32 melapor hasil dosing ke endpoint log yang sama
+        $this->postJson('/api/dosing/log', [
+            'pump' => 'AB', 'source' => 'manual', 'duration_seconds' => 4,
+            'ppm_before' => 900, 'ppm_after' => 990, 'command_id' => $commandId,
+        ], $this->iotHeaders())->assertCreated();
+
+        $this->assertDatabaseHas('dosing_commands', [
+            'id' => $commandId,
+            'status' => 'done',
+            'media' => 'cocopeat',
+        ]);
+    }
+
+    public function test_cocopeat_and_hydroponic_commands_do_not_leak_between_devices(): void
+    {
+        DosingCommand::create([
+            'media' => 'hidroponik',
+            'pump' => 'A',
+            'duration_seconds' => 3,
+            'status' => 'pending',
+        ]);
+
+        // Perangkat cocopeat tidak boleh menerima perintah hidroponik
+        $this->getJson('/api/cocopeat/config', $this->iotHeaders())
+            ->assertOk()
+            ->assertJsonPath('data.command', null);
+
+        // Dan perintah hidroponik tetap menunggu untuk perangkatnya sendiri
+        $this->getJson('/api/hydroponic/config', $this->iotHeaders())
+            ->assertOk()
+            ->assertJsonPath('data.command.pump', 'A');
     }
 }

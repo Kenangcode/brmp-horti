@@ -87,6 +87,21 @@ Mode **Otomatis** (`mode=auto`):
 Pompa selalu **non-blocking**: tidak ada `delay()` panjang, jadi relay ditutup
 tepat waktu dan data tetap terkirim selama pompa menyala.
 
+## Dosing nutrisi (pompa A+B ke toren)
+
+Nutrisi disuntik ke **toren**, bukan langsung ke media. Pompa dosing memakai
+`RELAY_DOSE_A` (GPIO 26) dan `RELAY_DOSE_B` (GPIO 27).
+
+- **Manual dari web**: tombol "Dosing Nutrisi Manual" -> perintah masuk antrian
+  -> ESP32 menariknya saat polling -> lapor ke `/api/dosing/log` (`source: manual`).
+- **Otomatis (closed-loop TDS)**: saat mode `auto` dan alat menyala,
+  `TDS < setpoint − hysteresis` -> injeksi A+B selama `dose_duration_seconds`.
+  Probe TDS diasumsikan berada di toren.
+- **Pengaman**: jeda 5 detik antar injeksi, cooldown 60 detik untuk dosing
+  otomatis, injeksi diblokir bila TDS < 50 ppm (probe rusak), dan solenoid
+  irigasi ditahan 90 detik setelah injeksi agar nutrisi larut merata.
+
+
 ## Jeda pengiriman
 
 | Aksi | Interval |
@@ -102,8 +117,9 @@ Untuk menguji tanpa web:
 
 | Ketik | Fungsi |
 | ----- | ------ |
-| `P3000` | buka solenoid 3 detik |
+| `P3000` | buka solenoid irigasi 3 detik |
 | `POFF` | tutup solenoid |
+| `D3000` | injeksi nutrisi A+B ke toren 3 detik |
 | `T` | sinkron ulang jam RTC dari NTP |
 | `TR` | cetak jam RTC sekarang |
 

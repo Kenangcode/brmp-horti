@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\CocopeatSetting;
+use App\Models\DosingCommand;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Endpoint khusus ESP32 untuk konfigurasi irigasi Media Cocopeat.
@@ -11,11 +13,26 @@ use App\Models\CocopeatSetting;
 class CocopeatDeviceController extends Controller
 {
     /**
-     * ESP32 cocopeat melakukan polling konfigurasi mode, jadwal, threshold, dan pompa manual.
+     * ESP32 cocopeat melakukan polling konfigurasi mode, jadwal, threshold,
+     * pompa manual, parameter nutrisi closed-loop, dan perintah dosing manual.
      */
     public function config()
     {
         $setting = CocopeatSetting::current();
+
+        // Ambil perintah dosing tertua yang masih pending untuk media cocopeat saja,
+        // secara atomik agar tidak terkirim dua kali ke perangkat.
+        $command = DB::transaction(function () {
+            $command = DosingCommand::where('media', 'cocopeat')
+                ->where('status', 'pending')
+                ->oldest()
+                ->lockForUpdate()
+                ->first();
+
+            $command?->update(['status' => 'sent', 'sent_at' => now()]);
+
+            return $command;
+        });
 
         return response()->json([
             'status' => 'success',
@@ -27,6 +44,9 @@ class CocopeatDeviceController extends Controller
                 'pump_manual_state' => $setting->pump_manual_state,
                 'threshold_humidity' => $setting->threshold_humidity,
                 'threshold_temperature' => $setting->threshold_temperature,
+                'setpoint_ppm' => $setting->setpoint_ppm,
+                'hysteresis_ppm' => $setting->hysteresis_ppm,
+                'dose_duration_seconds' => $setting->dose_duration_seconds,
                 'schedule' => [
                     'enabled' => $setting->schedule_enabled,
                     'type' => $setting->schedule_type,
@@ -36,7 +56,13 @@ class CocopeatDeviceController extends Controller
                     'times' => $setting->schedule_times ?? [],
                     'duration_seconds' => $setting->schedule_duration_seconds,
                 ],
+                'command' => $command ? [
+                    'id' => $command->id,
+                    'pump' => $command->pump,
+                    'duration_seconds' => $command->duration_seconds,
+                ] : null,
             ],
         ]);
     }
 }
+

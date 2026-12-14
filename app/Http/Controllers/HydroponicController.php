@@ -161,7 +161,10 @@ class HydroponicController extends Controller
             ], 422);
         }
 
-        if (DosingCommand::whereIn('status', ['pending', 'sent'])->where('created_at', '>=', now()->subMinute())->exists()) {
+        if (DosingCommand::where('media', 'hidroponik')
+            ->whereIn('status', ['pending', 'sent'])
+            ->where('created_at', '>=', now()->subMinute())
+            ->exists()) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Masih ada perintah dosing yang belum selesai. Tunggu sebentar.',
@@ -169,6 +172,7 @@ class HydroponicController extends Controller
         }
 
         $command = DosingCommand::create($validated + [
+            'media' => 'hidroponik',
             'user_id' => $request->user()->id,
             'status' => 'pending',
         ]);

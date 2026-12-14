@@ -61,6 +61,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/cocopeat/overview', [CocopeatController::class, 'overview'])->name('cocopeat.overview');
     Route::get('/cocopeat/status', [CocopeatController::class, 'status'])->name('cocopeat.status');
     Route::post('/cocopeat/settings', [CocopeatController::class, 'updateSettings'])->name('cocopeat.settings');
+Route::post('/cocopeat/dose', [CocopeatController::class, 'dose'])->name('cocopeat.dose');
 
     // Rute Catatan & Panen Tanaman
     Route::get('/plant-log', [PlantLogController::class, 'index'])->name('plant-log');

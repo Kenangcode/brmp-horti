@@ -24,7 +24,11 @@ class HydroponicDeviceController extends Controller
 
         // Ambil perintah tertua yang masih pending secara atomik agar tidak terkirim dua kali
         $command = DB::transaction(function () {
-            $command = DosingCommand::where('status', 'pending')->oldest()->lockForUpdate()->first();
+            $command = DosingCommand::where('media', 'hidroponik')
+                ->where('status', 'pending')
+                ->oldest()
+                ->lockForUpdate()
+                ->first();
 
             $command?->update(['status' => 'sent', 'sent_at' => now()]);
 
