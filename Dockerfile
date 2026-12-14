@@ -46,4 +46,5 @@ ENV VIEW_COMPILED_PATH=/tmp/views
 
 EXPOSE 80
 
-CMD ["sh", "-c", "mkdir -p /tmp/views && chmod 777 /tmp/views && exec apache2-foreground"]
+CMD ["sh", "-c", "mkdir -p /tmp/views && chmod 777 /tmp/views && php artisan migrate --force && exec apache2-foreground"]
+
