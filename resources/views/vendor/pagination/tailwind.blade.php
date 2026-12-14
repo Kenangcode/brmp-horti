@@ -1,6 +1,6 @@
 @if ($paginator->hasPages())
     <nav role="navigation" aria-label="{{ __('Pagination Navigation') }}" class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <p class="text-[11px] text-brandMuted order-2 sm:order-1">
+        <p class="text-[11px] text-brandMuted">
             Menampilkan
             @if ($paginator->firstItem())
                 <span class="font-semibold text-brandText">{{ $paginator->firstItem() }}</span>
@@ -14,7 +14,7 @@
             data
         </p>
 
-        <div class="flex items-center gap-1.5 order-1 sm:order-2">
+        <div class="flex items-center justify-end gap-1.5 sm:ml-auto">
             {{-- Previous --}}
             @if ($paginator->onFirstPage())
                 <span aria-disabled="true" aria-label="{{ __('pagination.previous') }}"
@@ -32,31 +32,38 @@
                 </a>
             @endif
 
-            {{-- Page numbers --}}
-            @foreach ($elements as $element)
-                @if (is_string($element))
-                    <span aria-disabled="true"
-                        class="inline-flex items-center justify-center min-w-8 h-8 px-2 rounded-lg border border-gray-200 bg-white text-[11px] font-semibold text-gray-400 cursor-default">
-                        {{ $element }}
-                    </span>
-                @endif
+            {{-- Page numbers: jendela 4 halaman, sisanya diringkas jadi elipsis --}}
+            @php
+                $windowSize = 4;
+                $currentPage = $paginator->currentPage();
+                $lastPage = $paginator->lastPage();
+                $windowStart = max(1, min($currentPage - 1, $lastPage - $windowSize + 1));
+                $windowEnd = min($lastPage, $windowStart + $windowSize - 1);
+            @endphp
 
-                @if (is_array($element))
-                    @foreach ($element as $page => $url)
-                        @if ($page == $paginator->currentPage())
-                            <span aria-current="page"
-                                class="inline-flex items-center justify-center min-w-8 h-8 px-2 rounded-lg border border-gray-300 bg-gray-100 text-[11px] font-bold text-brandText shadow-inner cursor-default">
-                                {{ $page }}
-                            </span>
-                        @else
-                            <a href="{{ $url }}" aria-label="{{ __('Go to page :page', ['page' => $page]) }}"
-                                class="inline-flex items-center justify-center min-w-8 h-8 px-2 rounded-lg border border-brandBorder bg-white text-[11px] font-semibold text-brandMuted hover:bg-gray-50 hover:text-brandText transition">
-                                {{ $page }}
-                            </a>
-                        @endif
-                    @endforeach
+            @if ($windowStart > 1)
+                <span aria-hidden="true"
+                    class="inline-flex items-center justify-center w-6 h-8 text-[11px] font-semibold text-gray-400 select-none">&hellip;</span>
+            @endif
+
+            @for ($page = $windowStart; $page <= $windowEnd; $page++)
+                @if ($page === $currentPage)
+                    <span aria-current="page"
+                        class="inline-flex items-center justify-center min-w-8 h-8 px-2 rounded-lg border border-gray-300 bg-gray-100 text-[11px] font-bold text-brandText shadow-inner cursor-default">
+                        {{ $page }}
+                    </span>
+                @else
+                    <a href="{{ $paginator->url($page) }}" aria-label="{{ __('Go to page :page', ['page' => $page]) }}"
+                        class="inline-flex items-center justify-center min-w-8 h-8 px-2 rounded-lg border border-brandBorder bg-white text-[11px] font-semibold text-brandMuted hover:bg-gray-50 hover:text-brandText transition">
+                        {{ $page }}
+                    </a>
                 @endif
-            @endforeach
+            @endfor
+
+            @if ($windowEnd < $lastPage)
+                <span aria-hidden="true"
+                    class="inline-flex items-center justify-center w-6 h-8 text-[11px] font-semibold text-gray-400 select-none">&hellip;</span>
+            @endif
 
             {{-- Next --}}
             @if ($paginator->hasMorePages())
