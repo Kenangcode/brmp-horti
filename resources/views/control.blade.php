@@ -54,8 +54,6 @@
                         :class="hydroTab === 'manual' ? 'bg-brandGreen text-white shadow-sm' : 'text-brandMuted hover:text-brandText'"
                         class="px-3 py-1.5 rounded-lg text-[11px] font-semibold transition">Kontrol Manual</button>
                 </div>
-                <p class="text-[10px] text-brandMuted" x-show="hydroTab === 'auto'">Parameter closed-loop &amp; jadwal dosing AB Mix.</p>
-                <p class="text-[10px] text-brandMuted" x-show="hydroTab === 'manual'" x-cloak>Eksekusi dosing pompa A / B / A+B.</p>
             </div>
             <!-- Mode Operasi -->
             <div class="modern-card p-5 sm:p-6 xl:col-span-7 flex flex-col">
@@ -88,7 +86,7 @@
                 </div>
                 <div class="mt-4 flex items-start gap-2 rounded-xl border border-brandBorder bg-gray-50 px-3.5 py-3 text-[11px] leading-relaxed text-brandMuted">
                     <div>
-                        <p>Mode otomatis mengunci dosing manual dan parameter closed-loop. Gunakan mode manual untuk kontrol langsung.</p>
+                        <p>Mode otomatis mengunci dosing manual, parameter tetap dapat diubah.</p>
                         <p class="mt-1.5"><strong class="text-brandText">Hentikan Alat</strong> hanya berhenti sementara tanpa panen. <strong class="text-brandText">Catat Panen</strong> mereset sesi tanam. Setelah panen, nyalakan alat dan pilih tanaman kembali.</p>
                     </div>
                 </div>
@@ -607,8 +605,6 @@
                         :class="cocoTab === 'manual' ? 'bg-brandGreen text-white shadow-sm' : 'text-brandMuted hover:text-brandText'"
                         class="px-3 py-1.5 rounded-lg text-[11px] font-semibold transition">Kontrol Manual</button>
                 </div>
-                <p class="text-[10px] text-brandMuted" x-show="cocoTab === 'auto'">Threshold, nutrisi toren, dan jadwal penyiraman.</p>
-                <p class="text-[10px] text-brandMuted" x-show="cocoTab === 'manual'" x-cloak>Irigasi &amp; dosing nutrisi manual.</p>
             </div>
 
             <!-- Mode Operasi -->
@@ -646,7 +642,7 @@
                 </div>
                 <div class="mt-4 flex items-start gap-2 rounded-xl border border-brandBorder bg-gray-50 px-3.5 py-3 text-[11px] leading-relaxed text-brandMuted">
                     <div>
-                        <p>Mode otomatis mengunci pompa manual dan threshold. Jadwal penyiraman tetap dapat diubah saat alat berjalan.</p>
+                        <p>Mode otomatis mengunci pompa manual, parameter tetap dapat diubah.</p>
                         <p class="mt-1.5"><strong class="text-brandText">Hentikan Alat</strong> hanya berhenti sementara tanpa panen. <strong class="text-brandText">Catat Panen</strong> mereset sesi tanam. Setelah panen, nyalakan alat dan pilih tanaman kembali.</p>
                     </div>
                 </div>
