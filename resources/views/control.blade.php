@@ -157,7 +157,7 @@
                 </div>
 
                 <!-- Parameter Closed-Loop -->
-                <div id="card-hydro-params" x-show="hydroTab === 'auto'" class="modern-card p-5 sm:p-6 transition-all duration-300 {{ $setting->mode === 'auto' ? 'opacity-50' : '' }}">
+                <div id="card-hydro-params" x-show="hydroTab === 'auto'" class="modern-card p-5 sm:p-6 transition-all duration-300">
                     <div class="mb-4">
                         <div class="min-w-0">
                             <h3 class="font-semibold text-sm text-brandText">Setting Parameter</h3>
@@ -166,17 +166,17 @@
                     <div class="grid grid-cols-1 gap-3">
                         <div>
                             <label class="block text-xs font-semibold text-brandMuted mb-1">Setpoint nutrisi (PPM):</label>
-                            <input type="number" id="hydro-setpoint-input" value="{{ $setting->setpoint_ppm }}" min="100" max="3000" {{ $setting->mode === 'auto' ? 'disabled' : '' }} class="w-full px-3 py-2 bg-brandBg border border-brandBorder rounded-xl text-xs text-brandText focus:outline-none focus:border-brandGreen font-medium disabled:cursor-not-allowed">
+                            <input type="number" id="hydro-setpoint-input" value="{{ $setting->setpoint_ppm }}" min="100" max="3000" class="w-full px-3 py-2 bg-brandBg border border-brandBorder rounded-xl text-xs text-brandText focus:outline-none focus:border-brandGreen font-medium disabled:cursor-not-allowed">
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-brandMuted mb-1">Histeresis +/- (PPM):</label>
-                            <input type="number" id="hydro-hysteresis-input" value="{{ $setting->hysteresis_ppm }}" min="10" max="500" {{ $setting->mode === 'auto' ? 'disabled' : '' }} class="w-full px-3 py-2 bg-brandBg border border-brandBorder rounded-xl text-xs text-brandText focus:outline-none focus:border-brandGreen font-medium disabled:cursor-not-allowed">
+                            <input type="number" id="hydro-hysteresis-input" value="{{ $setting->hysteresis_ppm }}" min="10" max="500" class="w-full px-3 py-2 bg-brandBg border border-brandBorder rounded-xl text-xs text-brandText focus:outline-none focus:border-brandGreen font-medium disabled:cursor-not-allowed">
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-brandMuted mb-1">Durasi dosis otomatis (detik):</label>
                             <div class="flex gap-2">
-                                <input type="number" id="hydro-dose-auto-input" value="{{ $setting->dose_duration_seconds }}" min="1" max="10" {{ $setting->mode === 'auto' ? 'disabled' : '' }} class="w-full px-3 py-2 bg-brandBg border border-brandBorder rounded-xl text-xs text-brandText focus:outline-none focus:border-brandGreen font-medium disabled:cursor-not-allowed">
-                                <button type="button" onclick="saveHydroParams()" {{ $setting->mode === 'auto' ? 'disabled' : '' }} class="interactive-btn px-3.5 py-2 bg-brandGreen text-white text-xs font-semibold rounded-xl whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">Simpan</button>
+                                <input type="number" id="hydro-dose-auto-input" value="{{ $setting->dose_duration_seconds }}" min="1" max="10" class="w-full px-3 py-2 bg-brandBg border border-brandBorder rounded-xl text-xs text-brandText focus:outline-none focus:border-brandGreen font-medium disabled:cursor-not-allowed">
+                                <button type="button" onclick="saveHydroParams()" class="interactive-btn px-3.5 py-2 bg-brandGreen text-white text-xs font-semibold rounded-xl whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">Simpan</button>
                             </div>
                         </div>
                     </div>
@@ -739,27 +739,27 @@
                 <div id="card-coco-nutrisi" x-show="cocoTab === 'auto'" class="modern-card p-5 sm:p-6 transition-all duration-300 opacity-50">
                     <div class="mb-4">
                         <div class="min-w-0">
-                            <h3 class="font-semibold text-sm text-brandText">Nutrisi Toren (Closed-Loop TDS)</h3>
+                            <h3 class="font-semibold text-sm text-brandText">Nutrisi Toren</h3>
                             <p class="text-[11px] text-brandMuted mt-0.5">Pompa A+B menyuntik saat TDS toren di bawah batas ini.</p>
                         </div>
                     </div>
                     <div class="grid grid-cols-1 gap-3">
                         <div>
                             <label for="coco-setpoint" class="block text-xs font-semibold text-brandMuted mb-1">Setpoint nutrisi toren (PPM)</label>
-                            <input id="coco-setpoint" type="number" min="100" max="3000" value="{{ $cocopeat->setpoint_ppm }}" disabled
+                            <input id="coco-setpoint" type="number" min="100" max="3000" value="{{ $cocopeat->setpoint_ppm }}"
                                 class="w-full px-3 py-2 bg-brandBg border border-brandBorder rounded-xl text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen disabled:cursor-not-allowed">
                         </div>
                         <div>
                             <label for="coco-hysteresis" class="block text-xs font-semibold text-brandMuted mb-1">Histeresis bawah (PPM)</label>
-                            <input id="coco-hysteresis" type="number" min="10" max="500" value="{{ $cocopeat->hysteresis_ppm }}" disabled
+                            <input id="coco-hysteresis" type="number" min="10" max="500" value="{{ $cocopeat->hysteresis_ppm }}"
                                 class="w-full px-3 py-2 bg-brandBg border border-brandBorder rounded-xl text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen disabled:cursor-not-allowed">
                         </div>
                         <div>
                             <label for="coco-dose-auto" class="block text-xs font-semibold text-brandMuted mb-1">Durasi injeksi otomatis (detik)</label>
-                            <input id="coco-dose-auto" type="number" min="1" max="10" value="{{ $cocopeat->dose_duration_seconds }}" disabled
+                            <input id="coco-dose-auto" type="number" min="1" max="10" value="{{ $cocopeat->dose_duration_seconds }}"
                                 class="w-full px-3 py-2 bg-brandBg border border-brandBorder rounded-xl text-xs font-medium text-brandText focus:outline-none focus:border-brandGreen disabled:cursor-not-allowed">
                         </div>
-                        <button type="button" onclick="saveCocopeatNutrient()" disabled
+                        <button type="button" onclick="saveCocopeatNutrient()"
                             class="interactive-btn w-full px-3.5 py-2 bg-brandGreen text-white text-xs font-semibold rounded-xl whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">
                             Simpan Parameter Nutrisi
                         </button>
@@ -768,10 +768,10 @@
                 </div>
 
                 <!-- Parameter Otomatis (Threshold) -->
-                <div id="card-coco-threshold" x-show="cocoTab === 'auto'" class="modern-card p-5 sm:p-6 transition-all duration-300 {{ $cocopeat->mode === 'auto' ? 'opacity-50' : '' }}">
+                <div id="card-coco-threshold" x-show="cocoTab === 'auto'" class="modern-card p-5 sm:p-6 transition-all duration-300">
                     <div class="mb-4">
                         <div class="min-w-0">
-                            <h3 class="font-semibold text-sm text-brandText">Parameter Otomatis (Threshold)</h3>
+                            <h3 class="font-semibold text-sm text-brandText">Parameter Otomatis</h3>
                             <p class="text-[11px] text-brandMuted mt-0.5">Batas kelembapan dan suhu untuk penyiraman otomatis.</p>
                         </div>
                     </div>
@@ -935,10 +935,9 @@
                 doseCard.classList.toggle('opacity-50', !manual || !HYDRO.running);
                 doseCard.querySelectorAll('input, button').forEach(el => el.disabled = !manual || !HYDRO.running);
 
-                // Parameter closed-loop dikunci saat mode otomatis (diatur lewat pop up).
-                const paramsCard = document.getElementById('card-hydro-params');
-                paramsCard.classList.toggle('opacity-50', !manual || !HYDRO.running);
-                paramsCard.querySelectorAll('input, button').forEach(el => el.disabled = !manual || !HYDRO.running);
+                // Catatan: kartu "Setting Parameter" sengaja TIDAK dikunci oleh mode.
+                // Parameter nutrisi adalah pengaturan, bukan aktuasi, sehingga tetap bisa
+                // diubah kapan saja (termasuk saat alat berjalan pada mode otomatis).
 
                 const plantLabel = HYDRO.plants[HYDRO.plant]?.label ?? 'Pakcoy';
                 document.getElementById('hydro-plant-text').innerText = plantLabel;
@@ -1453,8 +1452,9 @@
                 pumpCard.classList.toggle('opacity-50', !manual || !COCOPEAT.running);
                 pumpCard.querySelectorAll('button').forEach(button => button.disabled = !manual || !COCOPEAT.running);
 
-                // Dosing nutrisi ke toren & parameter nutrisi: hanya saat manual dan alat menyala.
-                ['card-coco-dose', 'card-coco-nutrisi'].forEach(id => {
+                // Dosing nutrisi ke toren: hanya saat manual dan alat menyala.
+                // Parameter nutrisi (card-coco-nutrisi) TIDAK dikunci karena hanya pengaturan.
+                ['card-coco-dose'].forEach(id => {
                     const card = document.getElementById(id);
                     if (!card) return;
                     const locked = !manual || !COCOPEAT.running;
@@ -1480,14 +1480,8 @@
                 window.dispatchEvent(new CustomEvent('coco-state', { detail: { running: COCOPEAT.running } }));
                 window.dispatchEvent(new CustomEvent('coco-started', { detail: { started: COCOPEAT.started } }));
 
-                // Jadwal & threshold hanya dapat diubah pada mode manual (atau lewat pop up saat alat berhenti).
-                // Jadwal penyiraman tetap dapat diubah saat alat berjalan.
-                const thresholdCard = document.getElementById('card-coco-threshold');
-                [thresholdCard].forEach(card => {
-                    if (!card) return;
-                    card.classList.toggle('opacity-50', !manual || !COCOPEAT.running);
-                    card.querySelectorAll('input, button, select').forEach(el => el.disabled = !manual || !COCOPEAT.running);
-                });
+                // Catatan: jadwal & threshold sengaja tidak dikunci oleh mode maupun
+                // status alat, karena keduanya hanya pengaturan (bukan aktuasi).
             }
 
             function renderCocopeatPlantPreview(plantKey) {

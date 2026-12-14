@@ -24,7 +24,7 @@ class CocopeatControlTest extends TestCase
             ->get(route('control'))
             ->assertOk()
             ->assertSee('Jadwal Penyiraman Otomatis')
-            ->assertSee('Parameter Otomatis (Threshold)')
+            ->assertSee('Parameter Otomatis')
             ->assertSee('Jalankan Irigasi Secara Manual')
             ->assertDontSee('Panel kontrol Media Cocopeat aktif');
     }
@@ -286,7 +286,7 @@ class CocopeatControlTest extends TestCase
             ->get(route('control'))
             ->assertOk()
             ->assertSee('Dosing Nutrisi Manual')
-            ->assertSee('Nutrisi Toren (Closed-Loop TDS)')
+            ->assertSee('Nutrisi Toren')
             ->assertSee('coco-setpoint', false)
             ->assertSee('coco-dose-duration', false)
             ->assertSee('cocopeat/dose', false);
