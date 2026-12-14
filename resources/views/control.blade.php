@@ -1107,6 +1107,14 @@
                         dose_duration_seconds: parseInt(document.getElementById('hydro-dose-auto-input').value, 10),
                     });
                     const s = data.setting;
+
+                    // Sinkronkan input pop up "Mode Otomatis" agar nilai yang baru
+                    // disimpan tidak tertimpa angka lama saat pop up dibuka lagi.
+                    ['auto-setpoint', 'auto-hysteresis', 'auto-duration'].forEach((id, i) => {
+                        const el = document.getElementById(id);
+                        if (el) el.value = [s.setpoint_ppm, s.hysteresis_ppm, s.dose_duration_seconds][i];
+                    });
+
                     showToast(`Parameter disimpan. Setpoint ${s.setpoint_ppm} ± ${s.hysteresis_ppm} PPM.`, 'success');
                 } catch (e) {
                     showToast(e.message, 'info');
