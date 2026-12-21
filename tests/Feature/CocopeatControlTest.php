@@ -406,4 +406,92 @@ class CocopeatControlTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.command.pump', 'A');
     }
+
+    public function test_cocopeat_dosing_log_holds_device_until_mixing_confirmed(): void
+    {
+        $user = User::factory()->create();
+
+        // ESP32 melapor injeksi nutrisi ke toren selesai.
+        $this->postJson('/api/dosing/log', [
+            'media' => 'cocopeat',
+            'pump' => 'AB',
+            'source' => 'auto',
+            'duration_seconds' => 3,
+            'ppm_before' => 800,
+            'ppm_after' => 910,
+        ], $this->iotHeaders())->assertCreated();
+
+        $this->assertDatabaseHas('dosing_logs', ['media' => 'cocopeat', 'pump' => 'AB']);
+        $this->assertNotNull(CocopeatSetting::current()->mixing_pending_since);
+
+        // Selama belum diaduk, perangkat diminta menahan irigasi & dosing otomatis.
+        $this->getJson('/api/cocopeat/config', $this->iotHeaders())
+            ->assertOk()
+            ->assertJsonPath('data.mixing.required', true)
+            ->assertJsonPath('data.mixing.pending_since', fn ($value) => $value !== null);
+
+        // Petugas menekan "Pengadukan Selesai" di web.
+        $this->actingAs($user)
+            ->postJson(route('cocopeat.mixing-done'))
+            ->assertOk()
+            ->assertJsonPath('mixing.required', false);
+
+        $this->getJson('/api/cocopeat/config', $this->iotHeaders())
+            ->assertJsonPath('data.mixing.required', false);
+
+        $setting = CocopeatSetting::current();
+        $this->assertNull($setting->mixing_pending_since);
+        $this->assertNotNull($setting->mixing_acknowledged_at);
+    }
+
+    public function test_hydroponic_dosing_log_does_not_lock_cocopeat(): void
+    {
+        $this->postJson('/api/dosing/log', [
+            'media' => 'hidroponik',
+            'pump' => 'A',
+            'source' => 'auto',
+            'duration_seconds' => 2,
+        ], $this->iotHeaders())->assertCreated();
+
+        $this->getJson('/api/cocopeat/config', $this->iotHeaders())
+            ->assertJsonPath('data.mixing.required', false);
+
+        $this->getJson('/api/hydroponic/config', $this->iotHeaders())
+            ->assertJsonPath('data.mixing.required', true);
+    }
+
+    public function test_cocopeat_mixing_hold_expires_so_plant_is_not_neglected(): void
+    {
+        // Tombol "Pengadukan Selesai" lupa ditekan lebih dari 30 menit.
+        CocopeatSetting::current()->forceFill([
+            'mixing_pending_since' => now()->subMinutes(31),
+        ])->save();
+
+        $this->getJson('/api/cocopeat/config', $this->iotHeaders())
+            ->assertOk()
+            ->assertJsonPath('data.mixing.required', false);
+
+        // Pengadukan baru (masih dalam batas waktu) tetap menahan alat.
+        CocopeatSetting::current()->forceFill([
+            'mixing_pending_since' => now()->subMinutes(5),
+        ])->save();
+
+        $this->getJson('/api/cocopeat/config', $this->iotHeaders())
+            ->assertJsonPath('data.mixing.required', true);
+    }
+
+    public function test_control_page_shows_mixing_confirmation_for_both_media(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get(route('control'))
+            ->assertOk()
+            ->assertSee('Pengadukan Toren')
+            ->assertSee('Pengadukan Tandon')
+            ->assertSee('cocopeat/mixing-done', false)
+            ->assertSee('hydroponic/mixing-done', false)
+            ->assertSee('markCocopeatMixed', false)
+            ->assertSee('markHydroMixed', false)
+            // State pengadukan ikut ter-render sebagai JSON untuk JS panel web.
+            ->assertSee('mixing: {"required":false', false);
+    }
 }

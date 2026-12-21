@@ -2,10 +2,19 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasMixingState;
 use Illuminate\Database\Eloquent\Model;
 
 class CocopeatSetting extends Model
 {
+    use HasMixingState;
+
+    /**
+     * `mixing_required` dihitung dari status pengadukan manual, jadi perlu
+     * ikut terkirim ke panel web bersama atribut lain.
+     */
+    protected $appends = ['mixing_required'];
+
     protected $fillable = [
         'mode',
         'plant_variety',
@@ -24,6 +33,8 @@ class CocopeatSetting extends Model
         'setpoint_ppm',
         'hysteresis_ppm',
         'dose_duration_seconds',
+        'mixing_pending_since',
+        'mixing_acknowledged_at',
     ];
 
     protected function casts(): array
@@ -40,6 +51,8 @@ class CocopeatSetting extends Model
             'setpoint_ppm' => 'integer',
             'hysteresis_ppm' => 'integer',
             'dose_duration_seconds' => 'integer',
+            'mixing_pending_since' => 'datetime',
+            'mixing_acknowledged_at' => 'datetime',
         ];
     }
 

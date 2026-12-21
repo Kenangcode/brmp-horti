@@ -115,6 +115,22 @@
             <!-- Kolom kanan: aksi manual dan parameter -->
             <div class="flex flex-col gap-4 xl:col-span-5">
 
+                <!-- Konfirmasi Pengadukan Manual (nutrisi diaduk oleh petugas) -->
+                <div id="card-hydro-mixing" class="modern-card p-5 sm:p-6 transition-all duration-300">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <h3 class="font-semibold text-sm text-brandText">Pengadukan Tandon</h3>
+                            <p class="text-[11px] text-brandMuted mt-0.5">Nutrisi AB mix diaduk manual setelah dosing.</p>
+                        </div>
+                        <span id="hydro-mixing-badge" class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-brandMuted">Siap</span>
+                    </div>
+                    <p id="hydro-mixing-text" class="text-[11px] text-brandMuted mt-3 leading-relaxed">Belum ada nutrisi baru di tandon.</p>
+                    <button id="hydro-mixing-btn" type="button" onclick="markHydroMixed()"
+                        class="interactive-btn w-full mt-3 px-3.5 py-2 bg-brandGreen text-white text-xs font-semibold rounded-xl">
+                        Pengadukan Selesai
+                    </button>
+                </div>
+
                 <!-- Dosing Manual -->
                 <div id="card-hydro-dose" x-show="hydroTab === 'manual'" x-cloak
                     class="modern-card p-5 sm:p-7 flex flex-col opacity-50 transition-all duration-300">
@@ -671,6 +687,22 @@
             <!-- Kolom kanan: aksi manual dan threshold -->
             <div class="flex flex-col gap-4 xl:col-span-5">
 
+                <!-- Konfirmasi Pengadukan Manual (nutrisi diaduk oleh petugas) -->
+                <div id="card-coco-mixing" class="modern-card p-5 sm:p-6 transition-all duration-300">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <h3 class="font-semibold text-sm text-brandText">Pengadukan Toren</h3>
+                            <p class="text-[11px] text-brandMuted mt-0.5">Nutrisi AB mix diaduk manual setelah dosing.</p>
+                        </div>
+                        <span id="coco-mixing-badge" class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-brandMuted">Siap</span>
+                    </div>
+                    <p id="coco-mixing-text" class="text-[11px] text-brandMuted mt-3 leading-relaxed">Belum ada nutrisi baru di toren.</p>
+                    <button id="coco-mixing-btn" type="button" onclick="markCocopeatMixed()"
+                        class="interactive-btn w-full mt-3 px-3.5 py-2 bg-brandGreen text-white text-xs font-semibold rounded-xl">
+                        Pengadukan Selesai
+                    </button>
+                </div>
+
 
                 <!-- Jalankan Irigasi Secara Manual -->
                 <div id="card-coco-pump" x-show="cocoTab === 'manual'" x-cloak
@@ -880,15 +912,23 @@
     <x-slot:scripts>
         <script>
             // ===== Kontrol Hidroponik (Dosing Pump) =====
+            @php($hydroMixingState = [
+                'required' => $setting->mixingRequired(),
+                'pending_since' => $setting->mixing_pending_since?->toIso8601String(),
+                'acknowledged_at' => $setting->mixing_acknowledged_at?->toIso8601String(),
+            ])
             const HYDRO = {
                 settingsUrl: "{{ route('hydroponic.settings') }}",
                 doseUrl: "{{ route('hydroponic.dose') }}",
+                mixingUrl: "{{ route('hydroponic.mixing-done') }}",
                 harvestUrl: "{{ route('plant-log.harvest') }}",
                 mode: "{{ $setting->mode }}",
                 plant: "{{ $setting->plant_type }}",
                 running: {{ $setting->is_running ? 'true' : 'false' }},
                 started: {{ $setting->started_at ? 'true' : 'false' }},
                 plants: @json($autoPlants),
+                // Nutrisi diaduk manual: `required` = ESP32 sedang menahan alat.
+                mixing: @json($hydroMixingState),
             };
 
             async function hydroPost(url, payload) {
@@ -1250,9 +1290,15 @@
             document.addEventListener('DOMContentLoaded', renderHydroMode);
 
             // ===== Kontrol Irigasi Cocopeat =====
+            @php($cocoMixingState = [
+                'required' => $cocopeat->mixingRequired(),
+                'pending_since' => $cocopeat->mixing_pending_since?->toIso8601String(),
+                'acknowledged_at' => $cocopeat->mixing_acknowledged_at?->toIso8601String(),
+            ])
             const COCOPEAT = {
                 settingsUrl: "{{ route('cocopeat.settings') }}",
                 doseUrl: "{{ route('cocopeat.dose') }}",
+                mixingUrl: "{{ route('cocopeat.mixing-done') }}",
                 harvestUrl: "{{ route('plant-log.harvest') }}",
                 mode: "{{ $cocopeat->mode }}",
                 plant: "{{ $cocopeat->plant_variety }}",
@@ -1260,7 +1306,98 @@
                 running: {{ $cocopeat->is_running ? 'true' : 'false' }},
                 started: {{ $cocopeat->started_at ? 'true' : 'false' }},
                 plants: @json($cocoPlants),
+                // Nutrisi diaduk manual: `required` = ESP32 sedang menahan irigasi.
+                mixing: @json($cocoMixingState),
             };
+
+            /**
+             * Tampilkan status pengadukan manual pada kartu konfirmasi.
+             * `prefix` = 'hydro' (tandon) | 'coco' (toren).
+             */
+            function renderMixingState(prefix, state, placeLabel) {
+                const badge = document.getElementById(`${prefix}-mixing-badge`);
+                const text = document.getElementById(`${prefix}-mixing-text`);
+                const button = document.getElementById(`${prefix}-mixing-btn`);
+                if (!badge || !text || !button) return;
+
+                const pending = !!state?.required;
+                const missed = !pending && !!state?.pending_since;
+                const ack = state?.acknowledged_at
+                    ? new Date(state.acknowledged_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+                    : null;
+
+                button.classList.remove('ring-2', 'ring-amber-300');
+
+                if (pending) {
+                    badge.innerText = 'Menunggu diaduk';
+                    badge.className = 'shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700';
+                    text.innerText = `Nutrisi baru masuk ${placeLabel}. Aduk dulu, lalu tekan tombol di bawah. Irigasi & dosing otomatis ditahan sampai dikonfirmasi.`;
+                    button.classList.add('ring-2', 'ring-amber-300');
+                    return;
+                }
+
+                if (missed) {
+                    badge.innerText = 'Terlewat';
+                    badge.className = 'shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-brandMuted';
+                    text.innerText = 'Batas tunggu pengadukan sudah lewat, alat berjalan otomatis lagi. Tekan tombol bila pengadukan baru selesai.';
+                    return;
+                }
+
+                badge.innerText = 'Siap';
+                badge.className = 'shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-brandGreen';
+                text.innerText = ack
+                    ? `Terakhir dikonfirmasi pukul ${ack}. Alat boleh berjalan otomatis.`
+                    : 'Belum ada nutrisi baru. Alat boleh berjalan otomatis.';
+            }
+
+            /**
+             * Kirim konfirmasi "Pengadukan Selesai" agar ESP32 berhenti menahan alat.
+             */
+            async function confirmMixingDone(prefix) {
+                const placeLabel = prefix === 'coco' ? 'toren' : 'tandon';
+                const config = prefix === 'coco' ? COCOPEAT : HYDRO;
+
+                const result = await Swal.fire({
+                    title: `Pengadukan ${placeLabel[0].toUpperCase()}${placeLabel.slice(1)} Selesai?`,
+                    text: `Konfirmasi ini membuka kembali irigasi & dosing otomatis untuk ${placeLabel}.`,
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#2E6C31',
+                    cancelButtonColor: '#6B7280',
+                    confirmButtonText: 'Ya, Sudah Diaduk',
+                    cancelButtonText: 'Batal',
+                    reverseButtons: true,
+                    customClass: { popup: 'rounded-2xl' }
+                });
+
+                if (!result.isConfirmed) return;
+
+                try {
+                    const data = await hydroPost(config.mixingUrl, {});
+                    config.mixing = {
+                        required: false,
+                        pending_since: null,
+                        acknowledged_at: data.mixing?.acknowledged_at ?? null,
+                    };
+                    renderMixingState(prefix, config.mixing, placeLabel);
+                    showToast(`Pengadukan ${placeLabel} dikonfirmasi. Alat kembali berjalan otomatis.`, 'success');
+                } catch (e) {
+                    showToast(e.message, 'info');
+                }
+            }
+
+            function markHydroMixed() {
+                return confirmMixingDone('hydro');
+            }
+
+            function markCocopeatMixed() {
+                return confirmMixingDone('coco');
+            }
+
+            document.addEventListener('DOMContentLoaded', () => {
+                renderMixingState('hydro', HYDRO.mixing, 'tandon');
+                renderMixingState('coco', COCOPEAT.mixing, 'toren');
+            });
 
             function toggleSchedule(prefix) {
                 const enabled = document.getElementById(`${prefix}-schedule-enabled`)?.checked;

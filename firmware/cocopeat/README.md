@@ -4,6 +4,24 @@ Firmware untuk modul **Media Cocopeat**: 3x soil moisture + TDS + TFT ST7789 + D
 
 Berkas: `firmware/cocopeat/cocopeat.ino`
 
+## Kondisi lapangan (pemasangan nyata)
+
+```
+[Toren air khusus cocopeat] --dosing pump A+B--> [Toren] --diaduk manual--> [Solenoid valve] --> irigasi tetes ke tanaman
+        ^ TDS probe di sini (konsentrasi larutan)                                ^ 3x soil moisture di media cocopeat
+```
+
+- **TDS probe di toren**, bukan di tetesan tanaman. Dosing pump menyuntik AB mix
+  ke toren, lalu larutan **diaduk manual** oleh petugas (bukan oleh pompa).
+- **3x soil moisture** ditanam di media cocopeat, dipakai sebagai pengaman kalau
+  media mengering di antara jadwal.
+- **Solenoid valve NC** (normally closed): relay diberi energi = valve terbuka =
+  air mengalir; relay mati = valve tertutup. Kalau listrik/ESP32 mati, valve
+  otomatis tertutup.
+- **Jadwal irigasi**: valve dibuka **4 menit** setiap hari pada pukul **08:58,
+  11:58, dan 15:58** (total 12 menit/hari), sisanya tertutup. Isian di web:
+  jenis jadwal *Jam tertentu*, tiga jam tersebut, durasi `240` detik.
+
 ## Endpoint yang dipakai
 
 | Metode | Endpoint | Kegunaan |
@@ -99,7 +117,29 @@ Nutrisi disuntik ke **toren**, bukan langsung ke media. Pompa dosing memakai
   Probe TDS diasumsikan berada di toren.
 - **Pengaman**: jeda 5 detik antar injeksi, cooldown 60 detik untuk dosing
   otomatis, injeksi diblokir bila TDS < 50 ppm (probe rusak), dan solenoid
-  irigasi ditahan 90 detik setelah injeksi agar nutrisi larut merata.
+  irigasi ditahan 90 detik setelah injeksi.
+
+## Pengadukan manual ("Pengadukan Selesai")
+
+Nutrisi AB mix diaduk **manual** oleh petugas, bukan oleh pompa. Karena itu alat
+tidak boleh menyiram atau menyuntik lagi sebelum larutan merata (TDS di toren
+bisa terbaca rendah walau nutrisi sebenarnya sudah masuk → rawan over-dosing).
+
+Alurnya:
+
+1. ESP32 melapor selesai injeksi ke `POST /api/dosing/log` dengan
+   `"media": "cocopeat"`.
+2. Server menyimpan `mixing_pending_since` pada pengaturan media tersebut.
+3. `GET /api/cocopeat/config` mengirim `mixing.required = true`. Selama itu,
+   ESP32 menahan **irigasi otomatis** (jadwal & pemicu kelembapan) dan **dosing
+   otomatis**. Pompa manual di web tetap bisa dipakai.
+4. Petugas mengaduk, lalu menekan **Pengadukan Selesai** di halaman Kontrol.
+5. `mixing.required` menjadi `false` dan alat berjalan normal lagi.
+
+Pengaman bila tombol lupa ditekan: server menganggap pengadukan kedaluwarsa
+setelah **30 menit** (`HasMixingState::MIXING_HOLD_MINUTES`), sehingga alat
+kembali otomatis agar tanaman tidak telantar. TFT menampilkan indikator `ADUK`
+oranye dan Serial mencetak `[MIXING]` setiap status berubah.
 
 
 ## Jeda pengiriman

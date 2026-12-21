@@ -47,6 +47,13 @@ class CocopeatDeviceController extends Controller
                 'setpoint_ppm' => $setting->setpoint_ppm,
                 'hysteresis_ppm' => $setting->hysteresis_ppm,
                 'dose_duration_seconds' => $setting->dose_duration_seconds,
+                // Nutrisi diaduk manual: selama `required` true, perangkat
+                // menahan irigasi & dosing otomatis sampai dikonfirmasi web.
+                'mixing' => [
+                    'required' => $setting->mixingRequired(),
+                    'pending_since' => $setting->mixing_pending_since?->toIso8601String(),
+                    'acknowledged_at' => $setting->mixing_acknowledged_at?->toIso8601String(),
+                ],
                 'schedule' => [
                     'enabled' => $setting->schedule_enabled,
                     'type' => $setting->schedule_type,

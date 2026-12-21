@@ -2,10 +2,19 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasMixingState;
 use Illuminate\Database\Eloquent\Model;
 
 class HydroponicSetting extends Model
 {
+    use HasMixingState;
+
+    /**
+     * `mixing_required` dihitung dari status pengadukan manual, jadi perlu
+     * ikut terkirim ke panel web bersama atribut lain.
+     */
+    protected $appends = ['mixing_required'];
+
     protected $fillable = [
         'mode',
         'plant_type',
@@ -21,6 +30,8 @@ class HydroponicSetting extends Model
         'schedule_end_time',
         'schedule_times',
         'schedule_duration_seconds',
+        'mixing_pending_since',
+        'mixing_acknowledged_at',
     ];
 
     protected function casts(): array
@@ -32,6 +43,8 @@ class HydroponicSetting extends Model
             'schedule_times' => 'array',
             'schedule_interval_minutes' => 'integer',
             'schedule_duration_seconds' => 'integer',
+            'mixing_pending_since' => 'datetime',
+            'mixing_acknowledged_at' => 'datetime',
         ];
     }
 

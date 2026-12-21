@@ -79,6 +79,9 @@ class CocopeatController extends Controller
                 'hysteresis_ppm' => $setting->hysteresis_ppm,
                 'dose_duration_seconds' => $setting->dose_duration_seconds,
                 'schedule_summary' => $setting->scheduleSummary(),
+                'mixing_required' => $setting->mixingRequired(),
+                'mixing_pending_since' => $setting->mixing_pending_since,
+                'mixing_acknowledged_at' => $setting->mixing_acknowledged_at,
             ],
             'latest' => SensorData::where('type', 'cocopeat')->latest()->first(),
         ];
@@ -198,5 +201,24 @@ class CocopeatController extends Controller
         ]);
 
         return response()->json(['status' => 'success', 'command' => $command], 201);
+    }
+
+    /**
+     * Petugas mengonfirmasi nutrisi di toren sudah diaduk manual.
+     * Setelah ini ESP32 boleh menjalankan irigasi & dosing otomatis lagi.
+     */
+    public function mixingDone(): JsonResponse
+    {
+        $setting = CocopeatSetting::current();
+        $setting->acknowledgeMixing();
+
+        return response()->json([
+            'status' => 'success',
+            'mixing' => [
+                'required' => false,
+                'pending_since' => null,
+                'acknowledged_at' => $setting->mixing_acknowledged_at?->toIso8601String(),
+            ],
+        ]);
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\CocopeatSetting;
 use App\Models\DosingCommand;
 use App\Models\DosingLog;
 use App\Models\HydroponicSetting;
@@ -44,6 +45,13 @@ class HydroponicDeviceController extends Controller
                 'setpoint_ppm' => $setting->setpoint_ppm,
                 'hysteresis_ppm' => $setting->hysteresis_ppm,
                 'dose_duration_seconds' => $setting->dose_duration_seconds,
+                // Nutrisi diaduk manual: selama `required` true, perangkat
+                // menahan dosing otomatis sampai dikonfirmasi dari web.
+                'mixing' => [
+                    'required' => $setting->mixingRequired(),
+                    'pending_since' => $setting->mixing_pending_since?->toIso8601String(),
+                    'acknowledged_at' => $setting->mixing_acknowledged_at?->toIso8601String(),
+                ],
                 'schedule' => [
                     'enabled' => $setting->schedule_enabled,
                     'type' => $setting->schedule_type,
@@ -64,10 +72,12 @@ class HydroponicDeviceController extends Controller
 
     /**
      * ESP32 melaporkan satu kali injeksi nutrisi (otomatis maupun manual).
+     * Laporan ini juga menandai bahwa larutan perlu diaduk manual.
      */
     public function storeDosingLog(Request $request)
     {
         $validated = $request->validate([
+            'media' => ['nullable', Rule::in(['hidroponik', 'cocopeat'])],
             'pump' => ['required', Rule::in(['A', 'B', 'AB'])],
             'source' => ['required', Rule::in(['auto', 'manual'])],
             'duration_seconds' => ['required', 'numeric', 'min:0'],
@@ -79,7 +89,12 @@ class HydroponicDeviceController extends Controller
 
         $command = isset($validated['command_id']) ? DosingCommand::find($validated['command_id']) : null;
 
+        // Perangkat versi lama belum mengirim `media`; perintah dosing manual
+        // tetap membawa media asalnya, sisanya dianggap hidroponik.
+        $media = $validated['media'] ?? $command?->media ?? 'hidroponik';
+
         $log = DosingLog::create([
+            'media' => $media,
             'dosing_command_id' => $command?->id,
             'user_id' => $command?->user_id,
             'pump' => $validated['pump'],
@@ -92,6 +107,22 @@ class HydroponicDeviceController extends Controller
 
         $command?->update(['status' => 'done']);
 
+        // Nutrisi pekat baru masuk tandon/toren -> tahan aktuasi otomatis
+        // sampai petugas menekan "Pengadukan Selesai" di web.
+        $this->markMixingPending($media);
+
         return response()->json(['status' => 'success', 'data' => $log], 201);
+    }
+
+    /**
+     * Tandai media yang baru menerima nutrisi agar menunggu pengadukan manual.
+     */
+    private function markMixingPending(string $media): void
+    {
+        $setting = $media === 'cocopeat'
+            ? CocopeatSetting::current()
+            : HydroponicSetting::current();
+
+        $setting->markMixingPending();
     }
 }

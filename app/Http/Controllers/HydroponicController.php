@@ -179,4 +179,23 @@ class HydroponicController extends Controller
 
         return response()->json(['status' => 'success', 'command' => $command], 201);
     }
+
+    /**
+     * Petugas mengonfirmasi nutrisi di tandon sudah diaduk manual.
+     * Setelah ini ESP32 boleh menjalankan dosing otomatis lagi.
+     */
+    public function mixingDone(): JsonResponse
+    {
+        $setting = HydroponicSetting::current();
+        $setting->acknowledgeMixing();
+
+        return response()->json([
+            'status' => 'success',
+            'mixing' => [
+                'required' => false,
+                'pending_since' => null,
+                'acknowledged_at' => $setting->mixing_acknowledged_at?->toIso8601String(),
+            ],
+        ]);
+    }
 }

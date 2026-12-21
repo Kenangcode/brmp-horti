@@ -43,10 +43,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         $sensors = $query->paginate(10)->withQueryString();
 
-        // Riwayat injeksi nutrisi hanya relevan untuk hidroponik
+        // Riwayat injeksi nutrisi mengikuti media yang sedang dilihat.
         $dosingLogs = $request->type === 'cocopeat'
             ? collect()
-            : DosingLog::with('user')->latest()->limit(10)->get();
+            : DosingLog::with('user')->where('media', 'hidroponik')->latest()->limit(10)->get();
 
         return view('history', compact('sensors', 'dosingLogs'));
     })->name('history');
@@ -56,12 +56,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/hydroponic/status', [HydroponicController::class, 'status'])->name('hydroponic.status');
     Route::post('/hydroponic/settings', [HydroponicController::class, 'updateSettings'])->name('hydroponic.settings');
     Route::post('/hydroponic/dose', [HydroponicController::class, 'dose'])->name('hydroponic.dose');
+    Route::post('/hydroponic/mixing-done', [HydroponicController::class, 'mixingDone'])->name('hydroponic.mixing-done');
 
     // Rute Kontrol Media Cocopeat (mode, jadwal, pompa manual, threshold)
     Route::get('/cocopeat/overview', [CocopeatController::class, 'overview'])->name('cocopeat.overview');
     Route::get('/cocopeat/status', [CocopeatController::class, 'status'])->name('cocopeat.status');
     Route::post('/cocopeat/settings', [CocopeatController::class, 'updateSettings'])->name('cocopeat.settings');
-Route::post('/cocopeat/dose', [CocopeatController::class, 'dose'])->name('cocopeat.dose');
+    Route::post('/cocopeat/dose', [CocopeatController::class, 'dose'])->name('cocopeat.dose');
+    Route::post('/cocopeat/mixing-done', [CocopeatController::class, 'mixingDone'])->name('cocopeat.mixing-done');
 
     // Rute Catatan & Panen Tanaman
     Route::get('/plant-log', [PlantLogController::class, 'index'])->name('plant-log');

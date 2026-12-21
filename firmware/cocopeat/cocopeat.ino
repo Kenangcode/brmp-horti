@@ -143,6 +143,9 @@ uint32_t dosingStopMs = 0;
 uint32_t dosingLockoutUntilMs = 0;
 uint32_t nextAutoDoseMs = 0;
 uint32_t mixingUntilMs = 0;
+// Diisi dari server: nutrisi baru masuk toren dan petugas belum menekan
+// "Pengadukan Selesai" di web. Selama true, irigasi & dosing otomatis ditahan.
+bool mixingRequiredServer = false;
 
 long doseCommandId = -1;
 String doseSource = "auto";
@@ -156,6 +159,9 @@ String pendingDosePump = "AB";
 int pendingDoseSeconds = 0;
 
 // ==================== Helper umum ====================
+// Prototipe agar urutan definisi tidak masalah saat dikompilasi.
+bool mixingActive();
+
 String apiBase() {
   return String(SERVER_BASE_URL);
 }
@@ -345,6 +351,14 @@ void drawReadings() {
   tft.print(valveOpen ? "ON" : "OFF");
   tft.setCursor(216, 230);
   tft.print(cocoMode == "auto" ? (cocoRunning ? "AUTO" : "AUTO-OFF") : "MANUAL");
+
+  // Indikator pengadukan manual: nutrisi baru masuk toren, irigasi ditahan.
+  tft.fillRect(260, 228, 58, 10, C_PANEL);
+  if (mixingActive()) {
+    tft.setTextColor(C_ORANGE);
+    tft.setCursor(272, 230);
+    tft.print("ADUK");
+  }
 }
 
 // ==================== Kirim data sensor ====================
@@ -425,6 +439,19 @@ void terapkanKonfigurasi(JsonVariant data) {
   if (hysteresisPpm > 500) hysteresisPpm = 500;
   if (doseDurationSec < 1) doseDurationSec = 1;
   if (doseDurationSec > 10) doseDurationSec = 10;
+
+  // Status pengadukan manual dari server: setelah nutrisi masuk toren, alat
+  // menahan irigasi & dosing otomatis sampai tombol "Pengadukan Selesai"
+  // ditekan di web.
+  JsonVariant aduk = data["mixing"];
+  if (!aduk.isNull() && !aduk["required"].isNull()) {
+    const bool baru = aduk["required"].as<bool>();
+    if (baru != mixingRequiredServer) {
+      Serial.printf("[MIXING] pengadukan manual: %s\n",
+                    baru ? "DITAHAN (aduk lalu konfirmasi di web)" : "selesai, alat jalan lagi");
+    }
+    mixingRequiredServer = baru;
+  }
 
   // Perintah dosing manual dari web (hanya diterima saat mode manual & alat menyala).
   JsonVariant perintah = data["command"];
@@ -697,6 +724,9 @@ bool dosingBusy() {
 }
 
 bool mixingActive() {
+  // Penahanan dari server berlaku sampai petugas menekan "Pengadukan Selesai"
+  // (server mengedaluwarsakan sendiri setelah 30 menit bila tombol terlupa).
+  if (mixingRequiredServer) return true;
   if (mixingUntilMs == 0) return false;
   return (int32_t)(millis() - mixingUntilMs) < 0;
 }
@@ -712,6 +742,7 @@ void laporDosing(long commandId, const char *pump, const char *source,
   http.addHeader("Content-Type", "application/json");
 
   JsonDocument doc;
+  doc["media"] = "cocopeat";
   doc["pump"] = pump;
   doc["source"] = source;
   doc["duration_seconds"] = seconds;
@@ -801,6 +832,8 @@ void serviceDosing() {
 void maybeAutoNutrientDose() {
   if (cocoMode != "auto" || !cocoRunning) return;
   if (dosingBusy() || dosingActive || valveOpen) return;
+  // Toren masih menunggu pengadukan manual -> jangan suntik lagi (rawan over-dosis).
+  if (mixingActive()) return;
   if (!tdsValid || tdsPPM < AUTO_MIN_TDS) return;
 
   const int lowThreshold = setpointPpm - hysteresisPpm;
@@ -896,7 +929,7 @@ void bacaSensor() {
 }
 
 void cetakStatusSerial() {
-  Serial.printf("[STATUS] WiFi=%s RTC=%s DB=%s mode=%s run=%d valve=%s GPIO%d=%d dosing=%s TDS=%.0f/%d kelembapan=%d%% ambang=%d%%\n",
+  Serial.printf("[STATUS] WiFi=%s RTC=%s DB=%s mode=%s run=%d valve=%s GPIO%d=%d dosing=%s TDS=%.0f/%d kelembapan=%d%% ambang=%d%% kondisi=%s\n",
                 WiFi.status() == WL_CONNECTED ? "OK" : "OFF",
                 rtcOK ? "OK" : "ERR",
                 databaseConnected ? "OK" : "GAGAL",
@@ -905,7 +938,8 @@ void cetakStatusSerial() {
                 RELAY_VALVE, digitalRead(RELAY_VALVE),
                 dosingActive ? "ON" : "OFF",
                 tdsPPM, setpointPpm,
-                soilMinPct, thresholdHumidity);
+                soilMinPct, thresholdHumidity,
+                mixingActive() ? "TUNGGU-ADUK" : "siap");
 
   Serial.printf("[SENSOR] TDS raw=%d ppm=%.0f | Soil1 raw=%d %d%% | Soil2 raw=%d %d%% | Soil3 raw=%d %d%%\n",
                 tdsRaw, tdsPPM,
