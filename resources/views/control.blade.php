@@ -442,7 +442,7 @@
                         <button type="button" :disabled="savingAuto"
                             @click="savingAuto = true; saveAutoConfig().then(ok => { savingAuto = false; if (ok) autoOpen = false; })"
                             class="inline-flex items-center justify-center min-h-10 px-4 py-2 bg-brandGreen text-white text-xs font-semibold rounded-lg hover:bg-brandGreen/90 transition disabled:opacity-60 disabled:cursor-not-allowed">
-                            <span x-show="!savingAuto && !started">Nyalakan &amp; Aktifkan</span>
+                            <span x-show="!savingAuto && !started">Aktifkan Sesi Kontrol</span>
                             <span x-show="!savingAuto && started">Simpan &amp; Aktifkan</span>
                             <span x-show="savingAuto" x-cloak><i class="fa-solid fa-circle-notch fa-spin mr-1"></i> Menyimpan...</span>
                         </button>
@@ -601,7 +601,7 @@
                         <button type="button" :disabled="savingCoco"
                             @click="savingCoco = true; saveCocopeatAutoConfig().then(ok => { savingCoco = false; if (ok) cocoOpen = false; })"
                             class="inline-flex items-center justify-center min-h-10 px-4 py-2 bg-brandGreen text-white text-xs font-semibold rounded-lg hover:bg-brandGreen/90 transition disabled:opacity-60 disabled:cursor-not-allowed">
-                            <span x-show="!savingCoco && !cocoStarted">Nyalakan &amp; Aktifkan</span>
+                            <span x-show="!savingCoco && !cocoStarted">Aktifkan Sesi Kontrol</span>
                             <span x-show="!savingCoco && cocoStarted">Simpan &amp; Aktifkan</span>
                             <span x-show="savingCoco" x-cloak><i class="fa-solid fa-circle-notch fa-spin mr-1"></i> Menyimpan...</span>
                         </button>
@@ -653,8 +653,8 @@
                         </p>
                     </div>
                     <div class="px-3.5 py-3 bg-brandBg rounded-xl border border-brandBorder">
-                        <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Status Perintah Pompa</p>
-                        <p id="coco-pump-text" class="text-xs font-bold mt-0.5 {{ $cocopeat->pump_manual_state === 'on' ? 'text-brandGreen' : 'text-brandMuted' }}">{{ $cocopeat->pump_manual_state === 'on' ? 'Pompa ON (manual)' : 'Pompa OFF (standby)' }}</p>
+                        <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Status Valve Irigasi</p>
+                        <p id="coco-valve-text" class="text-xs font-bold mt-0.5 {{ $cocoValve ? 'text-brandGreen' : 'text-brandMuted' }}">{{ $cocoValve ? 'Terbuka (air mengalir)' : 'Tertutup' }}</p>
                     </div>
                     <div class="px-3.5 py-3 bg-brandBg rounded-xl border border-brandBorder sm:col-span-2">
                         <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Varietas Tanaman</p>
@@ -714,21 +714,21 @@
                 </div>
 
 
-                <!-- Jalankan Irigasi Secara Manual -->
+                <!-- Buka / Tutup Irigasi Manual -->
                 <div id="card-coco-pump" x-show="cocoTab === 'manual'" x-cloak
                     class="modern-card p-5 sm:p-7 flex flex-col opacity-50 transition-all duration-300">
                     <div class="mb-4">
                         <div class="min-w-0">
-                            <h3 class="font-semibold text-base text-brandText">Jalankan Irigasi Secara Manual</h3>
+                            <h3 class="font-semibold text-base text-brandText">Buka / Tutup Irigasi</h3>
                             <p class="text-[11px] text-brandMuted mt-0.5">Buka atau tutup solenoid valve irigasi secara langsung.</p>
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <button type="button" onclick="setCocopeatPump('on')" class="interactive-btn py-3.5 bg-brandGreen text-white font-semibold text-sm rounded-xl shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
-                            Nyalakan
+                            Buka
                         </button>
                         <button type="button" onclick="setCocopeatPump('off')" class="interactive-btn py-3.5 bg-brandAlert text-white font-semibold text-sm rounded-xl shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
-                            Matikan
+                            Tutup
                         </button>
                     </div>
                     <p class="text-[11px] text-brandMuted mt-4">Aktif saat alat menyala pada mode Manual.</p>
@@ -1417,6 +1417,19 @@
              * Tampilkan status koneksi perangkat: "online" berarti data sensor
              * masih masuk dalam 2 menit terakhir (bukan berarti sesi web aktif).
              */
+            /**
+             * Tampilkan status valve irigasi cocopeat: terbuka (air mengalir)
+             * atau tertutup. Dasar nilainya state perangkat bila data masih
+             * segar, selain itu perintah terakhir dari web.
+             */
+            function renderCocopeatValve(open) {
+                const el = document.getElementById('coco-valve-text');
+                if (!el) return;
+
+                el.innerText = open ? 'Terbuka (air mengalir)' : 'Tertutup';
+                el.className = `text-xs font-bold mt-0.5 ${open ? 'text-brandGreen' : 'text-brandMuted'}`;
+            }
+
             function renderDeviceOnline(prefix, online) {
                 const el = document.getElementById(`${prefix}-online-text`);
                 if (!el) return;
@@ -1437,6 +1450,11 @@
 
                     renderDeviceOnline('hydro', HYDRO.online);
                     renderDeviceOnline('coco', COCOPEAT.online);
+
+                    // Status valve mengikuti kondisi nyata perangkat bila data masih segar.
+                    if (coco.latest && typeof coco.latest.pompa_aktif !== 'undefined') {
+                        renderCocopeatValve(!!coco.latest.pompa_aktif);
+                    }
 
                     // Label tombol "Nyalakan Alat" / "Aktifkan Sesi Kontrol" ikut menyesuaikan.
                     window.dispatchEvent(new CustomEvent('hydro-online', { detail: { online: HYDRO.online } }));
@@ -1612,7 +1630,7 @@
 
             async function setCocopeatPump(state) {
                 if (COCOPEAT.mode !== 'manual') {
-                    showToast('Pompa manual hanya dapat dijalankan pada mode Manual.', 'info');
+                    showToast('Buka/tutup valve hanya bisa pada mode Manual.', 'info');
                     return;
                 }
 
@@ -1620,7 +1638,7 @@
                     const data = await hydroPost(COCOPEAT.settingsUrl, { pump_manual_state: state });
                     COCOPEAT.pump = data.setting.pump_manual_state;
                     renderCocopeatMode();
-                    showToast(`Perintah pompa dikirim. ESP32 menerapkan pada polling berikutnya.`, 'success');
+                    showToast(`Perintah valve dikirim: ${state === 'on' ? 'BUKA' : 'TUTUP'}. ESP32 menerapkan pada polling berikutnya.`, 'success');
                 } catch (e) {
                     showToast(e.message, 'info');
                 }
@@ -1649,9 +1667,10 @@
                     card.querySelectorAll('input, button').forEach(el => el.disabled = locked);
                 });
 
-                const pumpText = document.getElementById('coco-pump-text');
-                pumpText.innerText = COCOPEAT.pump === 'on' ? 'Pompa ON (manual)' : 'Pompa OFF (standby)';
-                pumpText.className = `text-xs font-bold mt-0.5 ${COCOPEAT.pump === 'on' ? 'text-brandGreen' : 'text-brandMuted'}`;
+                const pumpText = document.getElementById('coco-valve-text');
+                if (pumpText) {
+                    renderCocopeatValve(COCOPEAT.pump === 'on');
+                }
 
                 const plantText = document.getElementById('coco-plant-text');
                 if (plantText) {

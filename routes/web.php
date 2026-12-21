@@ -30,14 +30,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // "Online" = perangkat masih mengirim data sensor dalam 2 menit terakhir.
         // Berbeda dari `is_running` yang menandakan sesi kontrol di web.
         $onlineSince = now()->subMinutes(2);
+        $cocopeat = CocopeatSetting::current();
         $cocoLatest = SensorData::where('type', 'cocopeat')->latest()->first();
         $hydroLatest = SensorData::where('type', 'hidroponik')->latest()->first();
 
         return view('control', [
             'setting' => HydroponicSetting::current(),
-            'cocopeat' => CocopeatSetting::current(),
+            'cocopeat' => $cocopeat,
             'hydroOnline' => $hydroLatest !== null && $hydroLatest->created_at->greaterThan($onlineSince),
             'cocoOnline' => $cocoLatest !== null && $cocoLatest->created_at->greaterThan($onlineSince),
+            // Status valve sebenarnya dari perangkat; bila belum ada data,
+            // pakai perintah terakhir di web sebagai perkiraan.
+            'cocoValve' => $cocoLatest !== null
+                ? (bool) $cocoLatest->pompa_aktif
+                : $cocopeat->pump_manual_state === 'on',
         ]);
     })->name('control');
 
