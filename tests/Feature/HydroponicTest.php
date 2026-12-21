@@ -138,12 +138,17 @@ class HydroponicTest extends TestCase
             ->postJson(route('hydroponic.dose'), ['pump' => 'AB', 'duration_seconds' => 5])
             ->assertCreated();
 
-        // Perintah kedua saat yang pertama belum selesai ditolak
+        // Perintah untuk pompa berbeda ikut masuk antrian (tidak langsung ditolak).
         $this->actingAs($user)
             ->postJson(route('hydroponic.dose'), ['pump' => 'A', 'duration_seconds' => 2])
+            ->assertCreated();
+
+        // Antrian penuh: perintah ketiga ditolak.
+        $this->actingAs($user)
+            ->postJson(route('hydroponic.dose'), ['pump' => 'B', 'duration_seconds' => 2])
             ->assertStatus(409);
 
-        // ESP32 polling: menerima perintah sekali saja
+        // ESP32 polling: perintah tertua dikirim lebih dulu.
         $first = $this->getJson('/api/hydroponic/config', $this->iotHeaders())
             ->assertOk()
             ->assertJsonPath('data.mode', 'manual')
@@ -152,6 +157,11 @@ class HydroponicTest extends TestCase
 
         $commandId = $first->json('data.command.id');
 
+        // Perintah kedua (pompa A) menyusul pada polling berikutnya.
+        $this->getJson('/api/hydroponic/config', $this->iotHeaders())
+            ->assertJsonPath('data.command.pump', 'A');
+
+        // Semua sudah terkirim -> tidak ada perintah tersisa.
         $this->getJson('/api/hydroponic/config', $this->iotHeaders())
             ->assertJsonPath('data.command', null);
 

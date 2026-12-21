@@ -73,6 +73,7 @@ class HydroponicController extends Controller
         return [
             'setting' => HydroponicSetting::current(),
             'latest' => $latest,
+            'device_online' => $latest !== null && $latest->created_at->greaterThan(now()->subMinutes(2)),
             'logs' => DosingLog::latest()->limit(8)->get()->map(fn ($l) => [
                 'pump' => $l->pump,
                 'source' => $l->source,
@@ -161,13 +162,32 @@ class HydroponicController extends Controller
             ], 422);
         }
 
+        // Perintah lama yang tidak pernah dilaporkan perangkat jangan mengunci tombol.
+        DosingCommand::where('media', 'hidroponik')
+            ->whereIn('status', ['pending', 'sent'])
+            ->where('created_at', '<', now()->subMinutes(2))
+            ->update(['status' => 'expired']);
+
+        // Cegah klik ganda pada pompa yang sama.
         if (DosingCommand::where('media', 'hidroponik')
             ->whereIn('status', ['pending', 'sent'])
-            ->where('created_at', '>=', now()->subMinute())
+            ->where('pump', $validated['pump'])
+            ->where('created_at', '>=', now()->subSeconds(5))
             ->exists()) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Masih ada perintah dosing yang belum selesai. Tunggu sebentar.',
+                'message' => 'Perintah pompa '.$validated['pump'].' baru saja dikirim. Tunggu beberapa detik.',
+            ], 429);
+        }
+
+        // Perangkat mengambil satu perintah per polling (5 detik), jadi antrian
+        // dua perintah masih aman (mis. pompa A lalu pompa B).
+        if (DosingCommand::where('media', 'hidroponik')
+            ->whereIn('status', ['pending', 'sent'])
+            ->count() >= 2) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Antrian dosing sudah penuh (2 perintah). Tunggu perintah sebelumnya selesai.',
             ], 409);
         }
 

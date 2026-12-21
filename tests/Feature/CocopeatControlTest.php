@@ -272,6 +272,7 @@ class CocopeatControlTest extends TestCase
             ->assertOk()
             ->assertJsonPath('status', 'success')
             ->assertJsonPath('latest.kelembapan_tanah', 62)
+            ->assertJsonPath('device_online', true)
             ->assertJsonMissingPath('series');
     }
 
@@ -358,10 +359,16 @@ class CocopeatControlTest extends TestCase
             ->postJson(route('cocopeat.dose'), ['pump' => 'AB', 'duration_seconds' => 4])
             ->assertCreated();
 
-        // Perintah kedua saat yang pertama belum selesai harus ditolak
+        // Pompa berbeda boleh diantrikan (mis. pompa A setelah A+B).
         $this->actingAs($user)
             ->postJson(route('cocopeat.dose'), ['pump' => 'A', 'duration_seconds' => 2])
-            ->assertStatus(409);
+            ->assertCreated();
+
+        // Antrian penuh: perintah ketiga ditolak sampai salah satu selesai.
+        $this->actingAs($user)
+            ->postJson(route('cocopeat.dose'), ['pump' => 'B', 'duration_seconds' => 2])
+            ->assertStatus(409)
+            ->assertJsonPath('message', 'Antrian dosing sudah penuh (2 perintah). Tunggu perintah sebelumnya selesai.');
 
         $first = $this->getJson('/api/cocopeat/config', $this->iotHeaders())
             ->assertOk()
@@ -370,7 +377,11 @@ class CocopeatControlTest extends TestCase
 
         $commandId = $first->json('data.command.id');
 
-        // Perintah hanya dikirim sekali
+        // Perintah kedua (pompa A) terkirim pada polling berikutnya, tidak hilang.
+        $this->getJson('/api/cocopeat/config', $this->iotHeaders())
+            ->assertJsonPath('data.command.pump', 'A');
+
+        // Keduanya sudah terkirim -> tidak dikirim dua kali.
         $this->getJson('/api/cocopeat/config', $this->iotHeaders())
             ->assertJsonPath('data.command', null);
 
@@ -385,6 +396,52 @@ class CocopeatControlTest extends TestCase
             'status' => 'done',
             'media' => 'cocopeat',
         ]);
+    }
+
+    public function test_stale_dosing_command_expires_and_unlocks_the_button(): void
+    {
+        $user = User::factory()->create();
+        CocopeatSetting::current()->update([
+            'mode' => 'manual',
+            'is_running' => true,
+            'started_at' => now(),
+        ]);
+
+        // Perintah yang tidak pernah dilaporkan perangkat (mis. ESP32 mati).
+        $stale = DosingCommand::create([
+            'media' => 'cocopeat',
+            'pump' => 'A',
+            'duration_seconds' => 3,
+            'status' => 'pending',
+        ]);
+        $stale->forceFill(['created_at' => now()->subMinutes(3)])->save();
+
+        // Tidak boleh mengunci tombol selamanya.
+        $this->actingAs($user)
+            ->postJson(route('cocopeat.dose'), ['pump' => 'B', 'duration_seconds' => 2])
+            ->assertCreated();
+
+        $this->assertDatabaseHas('dosing_commands', ['id' => $stale->id, 'status' => 'expired']);
+    }
+
+    public function test_same_pump_double_click_is_ignored(): void
+    {
+        $user = User::factory()->create();
+        CocopeatSetting::current()->update([
+            'mode' => 'manual',
+            'is_running' => true,
+            'started_at' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->postJson(route('cocopeat.dose'), ['pump' => 'A', 'duration_seconds' => 2])
+            ->assertCreated();
+
+        $this->actingAs($user)
+            ->postJson(route('cocopeat.dose'), ['pump' => 'A', 'duration_seconds' => 2])
+            ->assertStatus(429);
+
+        $this->assertDatabaseCount('dosing_commands', 1);
     }
 
     public function test_cocopeat_and_hydroponic_commands_do_not_leak_between_devices(): void

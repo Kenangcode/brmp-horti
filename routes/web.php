@@ -27,9 +27,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Rute Halaman Kontrol Irigasi (Dikembalikan)
     Route::get('/control', function () {
+        // "Online" = perangkat masih mengirim data sensor dalam 2 menit terakhir.
+        // Berbeda dari `is_running` yang menandakan sesi kontrol di web.
+        $onlineSince = now()->subMinutes(2);
+        $cocoLatest = SensorData::where('type', 'cocopeat')->latest()->first();
+        $hydroLatest = SensorData::where('type', 'hidroponik')->latest()->first();
+
         return view('control', [
             'setting' => HydroponicSetting::current(),
             'cocopeat' => CocopeatSetting::current(),
+            'hydroOnline' => $hydroLatest !== null && $hydroLatest->created_at->greaterThan($onlineSince),
+            'cocoOnline' => $cocoLatest !== null && $cocoLatest->created_at->greaterThan($onlineSince),
         ]);
     })->name('control');
 

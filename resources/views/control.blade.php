@@ -22,11 +22,13 @@
 
     <!-- Notifikasi feedback ditampilkan via pop up ringan (SweetAlert2) -->
 
-    <div x-data="{ tab: 'hidroponik', hydroTab: 'auto', cocoTab: 'auto', autoOpen: false, savingAuto: false, started: {{ $setting->started_at ? 'true' : 'false' }}, running: {{ $setting->is_running ? 'true' : 'false' }}, cocoOpen: false, savingCoco: false, cocoStarted: {{ $cocopeat->started_at ? 'true' : 'false' }}, cocoRunning: {{ $cocopeat->is_running ? 'true' : 'false' }} }"
+    <div x-data="{ tab: 'hidroponik', hydroTab: 'auto', cocoTab: 'auto', autoOpen: false, savingAuto: false, started: {{ $setting->started_at ? 'true' : 'false' }}, running: {{ $setting->is_running ? 'true' : 'false' }}, online: {{ $hydroOnline ? 'true' : 'false' }}, cocoOpen: false, savingCoco: false, cocoStarted: {{ $cocopeat->started_at ? 'true' : 'false' }}, cocoRunning: {{ $cocopeat->is_running ? 'true' : 'false' }}, cocoOnline: {{ $cocoOnline ? 'true' : 'false' }} }"
         @hydro-state.window="running = $event.detail.running"
         @hydro-started.window="started = $event.detail.started"
+        @hydro-online.window="online = $event.detail.online"
         @coco-state.window="cocoRunning = $event.detail.running"
-        @coco-started.window="cocoStarted = $event.detail.started">
+        @coco-started.window="cocoStarted = $event.detail.started"
+        @coco-online.window="cocoOnline = $event.detail.online">
         <!-- Pemilih Tab -->
         <div class="flex p-1 bg-gray-200/50 rounded-xl border border-gray-200 max-w-fit mb-4">
             <button @click="tab = 'hidroponik'"
@@ -74,6 +76,9 @@
                             <span id="hydro-run-dot" class="w-2 h-2 rounded-full {{ $setting->is_running ? 'bg-green-500 animate-pulse' : 'bg-gray-400' }}"></span>
                             <span id="hydro-run-text" class="{{ $setting->is_running ? 'text-brandGreen' : 'text-brandMuted' }}">{{ $setting->is_running ? 'Alat Sedang Jalan' : ($setting->started_at ? 'Alat Berhenti (sesi tersimpan)' : 'Alat Belum Dinyalakan') }}</span>
                         </p>
+                        <p id="hydro-online-text" class="text-[10px] font-semibold mt-1 {{ $hydroOnline ? 'text-brandGreen' : 'text-brandMuted' }}">
+                            Perangkat: {{ $hydroOnline ? 'online (data masuk)' : 'offline' }}
+                        </p>
                     </div>
                     <div class="px-3.5 py-3 bg-brandBg rounded-xl border border-brandBorder">
                         <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Tanaman Aktif</p>
@@ -94,9 +99,10 @@
                     <button id="hydro-btn-start" type="button" x-show="!running" x-cloak
                         @click="started ? startHydroDevice() : autoOpen = true"
                         class="w-full flex items-center justify-center gap-1.5 min-h-10 px-3 py-2 text-xs font-semibold rounded-lg bg-brandGreen text-white hover:bg-brandGreen/90 transition">
-                        <span x-text="started ? 'Nyalakan Alat Kembali' : 'Nyalakan Alat'"></span>
+                        <span x-text="started ? 'Nyalakan Alat Kembali' : (online ? 'Aktifkan Sesi Kontrol' : 'Nyalakan Alat')"></span>
                     </button>
-                    <p x-show="!running" x-cloak class="text-[10px] text-brandMuted text-center">Nyalakan alat terlebih dahulu untuk membuka mode Otomatis/Manual.</p>
+                    <p x-show="!running" x-cloak class="text-[10px] text-brandMuted text-center"
+                        x-text="online ? 'Perangkat sudah online. Aktifkan sesi kontrol agar jadwal & dosing otomatis berjalan.' : 'Nyalakan alat terlebih dahulu untuk membuka mode Otomatis/Manual.'"></p>
                     <div x-show="running" x-cloak class="flex gap-2">
                         <button id="hydro-btn-auto" type="button" @click="resumeAutoMode()">Otomatis</button>
                         <button id="hydro-btn-manual" type="button" onclick="setHydroMode('manual')">Manual</button>
@@ -642,6 +648,9 @@
                             <span id="coco-run-dot" class="w-2 h-2 rounded-full {{ $cocopeat->is_running ? 'bg-green-500 animate-pulse' : 'bg-gray-400' }}"></span>
                             <span id="coco-run-text" class="{{ $cocopeat->is_running ? 'text-brandGreen' : 'text-brandMuted' }}">{{ $cocopeat->is_running ? 'Alat Sedang Jalan' : ($cocopeat->started_at ? 'Alat Berhenti (sesi tersimpan)' : 'Alat Belum Dinyalakan') }}</span>
                         </p>
+                        <p id="coco-online-text" class="text-[10px] font-semibold mt-1 {{ $cocoOnline ? 'text-brandGreen' : 'text-brandMuted' }}">
+                            Perangkat: {{ $cocoOnline ? 'online (data masuk)' : 'offline' }}
+                        </p>
                     </div>
                     <div class="px-3.5 py-3 bg-brandBg rounded-xl border border-brandBorder">
                         <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Status Perintah Pompa</p>
@@ -666,9 +675,10 @@
                     <button id="coco-btn-start" type="button" x-show="!cocoRunning" x-cloak
                         @click="cocoStarted ? startCocopeatDevice() : cocoOpen = true"
                         class="w-full flex items-center justify-center gap-1.5 min-h-10 px-3 py-2 text-xs font-semibold rounded-lg bg-brandGreen text-white hover:bg-brandGreen/90 transition">
-                        <span x-text="cocoStarted ? 'Nyalakan Alat Kembali' : 'Nyalakan Alat'"></span>
+                        <span x-text="cocoStarted ? 'Nyalakan Alat Kembali' : (cocoOnline ? 'Aktifkan Sesi Kontrol' : 'Nyalakan Alat')"></span>
                     </button>
-                    <p x-show="!cocoRunning" x-cloak class="text-[10px] text-brandMuted text-center">Nyalakan alat terlebih dahulu untuk membuka mode Otomatis/Manual.</p>
+                    <p x-show="!cocoRunning" x-cloak class="text-[10px] text-brandMuted text-center"
+                        x-text="cocoOnline ? 'Perangkat sudah online. Aktifkan sesi kontrol agar jadwal & penyiraman otomatis berjalan.' : 'Nyalakan alat terlebih dahulu untuk membuka mode Otomatis/Manual.'"></p>
                     <div x-show="cocoRunning" x-cloak class="flex gap-2">
                         <button id="coco-btn-auto" type="button" @click="resumeCocopeatAuto()">Otomatis</button>
                         <button id="coco-btn-manual" type="button" onclick="setCocopeatMode('manual')">Manual</button>
@@ -921,11 +931,13 @@
                 settingsUrl: "{{ route('hydroponic.settings') }}",
                 doseUrl: "{{ route('hydroponic.dose') }}",
                 mixingUrl: "{{ route('hydroponic.mixing-done') }}",
+                statusUrl: "{{ route('hydroponic.status') }}",
                 harvestUrl: "{{ route('plant-log.harvest') }}",
                 mode: "{{ $setting->mode }}",
                 plant: "{{ $setting->plant_type }}",
                 running: {{ $setting->is_running ? 'true' : 'false' }},
                 started: {{ $setting->started_at ? 'true' : 'false' }},
+                online: {{ $hydroOnline ? 'true' : 'false' }},
                 plants: @json($autoPlants),
                 // Nutrisi diaduk manual: `required` = ESP32 sedang menahan alat.
                 mixing: @json($hydroMixingState),
@@ -1299,12 +1311,14 @@
                 settingsUrl: "{{ route('cocopeat.settings') }}",
                 doseUrl: "{{ route('cocopeat.dose') }}",
                 mixingUrl: "{{ route('cocopeat.mixing-done') }}",
+                statusUrl: "{{ route('cocopeat.status') }}",
                 harvestUrl: "{{ route('plant-log.harvest') }}",
                 mode: "{{ $cocopeat->mode }}",
                 plant: "{{ $cocopeat->plant_variety }}",
                 pump: "{{ $cocopeat->pump_manual_state }}",
                 running: {{ $cocopeat->is_running ? 'true' : 'false' }},
                 started: {{ $cocopeat->started_at ? 'true' : 'false' }},
+                online: {{ $cocoOnline ? 'true' : 'false' }},
                 plants: @json($cocoPlants),
                 // Nutrisi diaduk manual: `required` = ESP32 sedang menahan irigasi.
                 mixing: @json($cocoMixingState),
@@ -1397,6 +1411,46 @@
             document.addEventListener('DOMContentLoaded', () => {
                 renderMixingState('hydro', HYDRO.mixing, 'tandon');
                 renderMixingState('coco', COCOPEAT.mixing, 'toren');
+            });
+
+            /**
+             * Tampilkan status koneksi perangkat: "online" berarti data sensor
+             * masih masuk dalam 2 menit terakhir (bukan berarti sesi web aktif).
+             */
+            function renderDeviceOnline(prefix, online) {
+                const el = document.getElementById(`${prefix}-online-text`);
+                if (!el) return;
+
+                el.innerText = online ? 'Perangkat: online (data masuk)' : 'Perangkat: offline';
+                el.className = `text-[10px] font-semibold mt-1 ${online ? 'text-brandGreen' : 'text-brandMuted'}`;
+            }
+
+            async function refreshDeviceOnline() {
+                try {
+                    const [hydro, coco] = await Promise.all([
+                        fetch(HYDRO.statusUrl, { headers: { Accept: 'application/json' } }).then(r => r.json()),
+                        fetch(COCOPEAT.statusUrl, { headers: { Accept: 'application/json' } }).then(r => r.json()),
+                    ]);
+
+                    HYDRO.online = !!hydro.device_online;
+                    COCOPEAT.online = !!coco.device_online;
+
+                    renderDeviceOnline('hydro', HYDRO.online);
+                    renderDeviceOnline('coco', COCOPEAT.online);
+
+                    // Label tombol "Nyalakan Alat" / "Aktifkan Sesi Kontrol" ikut menyesuaikan.
+                    window.dispatchEvent(new CustomEvent('hydro-online', { detail: { online: HYDRO.online } }));
+                    window.dispatchEvent(new CustomEvent('coco-online', { detail: { online: COCOPEAT.online } }));
+                } catch (e) {
+                    // Abaikan: koneksi sedang sibuk atau offline sebentar.
+                }
+            }
+
+            document.addEventListener('DOMContentLoaded', () => {
+                renderDeviceOnline('hydro', HYDRO.online);
+                renderDeviceOnline('coco', COCOPEAT.online);
+                refreshDeviceOnline();
+                setInterval(refreshDeviceOnline, 15000);
             });
 
             function toggleSchedule(prefix) {
