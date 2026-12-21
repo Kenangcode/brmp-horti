@@ -71,7 +71,7 @@
 
                 <!-- Email Address -->
                 <div class="mb-5">
-                    <label for="email" class="block text-sm font-semibold text-brandText mb-2">Email Instansi</label>
+                    <label for="email" class="block text-sm font-semibold text-brandText mb-2">Email</label>
                     <div class="relative">
                         <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-brandMuted">
                             <i class="fa-solid fa-envelope text-sm"></i>
