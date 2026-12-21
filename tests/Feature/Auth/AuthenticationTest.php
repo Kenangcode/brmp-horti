@@ -17,6 +17,20 @@ class AuthenticationTest extends TestCase
         $response->assertStatus(200);
     }
 
+    /**
+     * Pendaftaran publik sudah ditutup: label cukup "Email" dan tidak ada
+     * ajakan mendaftar/hubungi admin di halaman login.
+     */
+    public function test_login_screen_has_no_public_registration_prompt(): void
+    {
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('>Email</label>', false)
+            ->assertDontSee('Email Instansi')
+            ->assertDontSee('Belum punya akun')
+            ->assertDontSee('Hubungi Admin');
+    }
+
     public function test_users_can_authenticate_using_the_login_screen(): void
     {
         $user = User::factory()->create();

@@ -121,13 +121,6 @@
                 </button>
             </form>
 
-            <!-- Opsi ke halaman pendaftaran -->
-            <div class="mt-6 text-center border-t border-brandBorder pt-5">
-                <p class="text-sm text-brandMuted">
-                    Belum punya akun? 
-                    <a href="{{ url('/login') }}" class="text-brandBlue font-semibold hover:underline ml-1">Hubungi Admin HortiSync.</a>
-                </p>
-            </div>
 
         </div>
 
