@@ -26,6 +26,8 @@ class AuthenticationTest extends TestCase
         $this->get('/login')
             ->assertOk()
             ->assertSee('>Email</label>', false)
+            ->assertSee('LOGIN')
+            ->assertDontSee('Masuk ke Dashboard')
             ->assertDontSee('Email Instansi')
             ->assertDontSee('Belum punya akun')
             ->assertDontSee('Hubungi Admin');

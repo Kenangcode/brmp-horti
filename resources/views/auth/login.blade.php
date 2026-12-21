@@ -116,7 +116,7 @@
 
                 <!-- Submit Button -->
                 <button type="submit" class="w-full min-h-12 py-3 bg-brandGreen hover:bg-opacity-90 text-white font-semibold rounded-xl shadow-sm transition flex items-center justify-center gap-2">
-                    <span>Masuk ke Dashboard</span>
+                    <span>LOGIN</span>
                     <i class="fa-solid fa-arrow-right text-xs"></i>
                 </button>
             </form>
