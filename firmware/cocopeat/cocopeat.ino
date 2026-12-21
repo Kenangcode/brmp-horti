@@ -71,7 +71,9 @@ static const uint32_t WIFI_RETRY_INTERVAL_MS = 10000;
 
 static const uint32_t VALVE_LOCKOUT_MS = 5000;    // jeda antar pulsa pompa
 static const uint32_t AUTO_WATER_COOLDOWN_MS = 60000; // jeda setelah siram otomatis
-static const int MAX_WATER_SECONDS = 120;
+// Samakan dengan batas maksimum di web (300 detik). Jadwal lapangan memakai
+// 240 detik per sesi, jadi jangan dipotong 120 detik seperti versi lama.
+static const int MAX_WATER_SECONDS = 300;
 
 // ==================== Objek ====================
 Adafruit_ST7789 tft(TFT_CS, TFT_DC, TFT_MOSI, TFT_SCK, TFT_RST);
@@ -624,14 +626,15 @@ bool jadwalTimesCocok(const DateTime &now) {
 // ==================== Mode otomatis ====================
 void maybeAutoControl() {
   if (cocoMode != "auto" || !cocoRunning) return;
-  if (!soilValid) return;
   if (valveBusy()) return;
   if (dosingActive || mixingActive()) return;   // tunggu nutrisi larut di toren
 
   const uint32_t durasiMs = (uint32_t)scheduleDurationSec * 1000UL;
 
   // 1) Kelembapan di bawah ambang -> siram.
-  if (soilMinPct < thresholdHumidity) {
+  //    Hanya pemicu ini yang butuh probe soil yang valid. Jadwal jam tetap
+  //    jalan walau probe soil lepas, supaya tanaman tidak kering.
+  if (soilValid && soilMinPct < thresholdHumidity) {
     const bool boleh =
         (lastAutoWaterMs == 0) ||
         ((uint32_t)(millis() - lastAutoWaterMs) >= AUTO_WATER_COOLDOWN_MS);

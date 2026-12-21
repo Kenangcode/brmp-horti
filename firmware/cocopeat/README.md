@@ -101,6 +101,11 @@ Mode **Otomatis** (`mode=auto`):
   (dibatasi jendela `start_time`–`end_time` bila diisi).
 - `schedule.enabled=true` + `type=times` -> siram pada jam di `times`
   (butuh RTC DS3231; satu jam hanya terpicu sekali).
+- Durasi per sesi dibatasi `MAX_WATER_SECONDS = 300` detik, sama dengan batas
+  maksimum di web. Jadwal lapangan 240 detik per sesi (08:58, 11:58, 15:58)
+  berjalan utuh, tidak dipotong.
+- Pemicu kelembapan hanya aktif bila minimal satu probe soil terbaca valid,
+  sedangkan **jadwal jam tetap jalan** walau semua probe lepas.
 
 Pompa selalu **non-blocking**: tidak ada `delay()` panjang, jadi relay ditutup
 tepat waktu dan data tetap terkirim selama pompa menyala.
