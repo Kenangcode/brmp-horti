@@ -22,13 +22,11 @@
 
     <!-- Notifikasi feedback ditampilkan via pop up ringan (SweetAlert2) -->
 
-    <div x-data="{ tab: 'hidroponik', hydroTab: 'auto', cocoTab: 'auto', autoOpen: false, savingAuto: false, started: {{ $setting->started_at ? 'true' : 'false' }}, running: {{ $setting->is_running ? 'true' : 'false' }}, online: {{ $hydroOnline ? 'true' : 'false' }}, cocoOpen: false, savingCoco: false, cocoStarted: {{ $cocopeat->started_at ? 'true' : 'false' }}, cocoRunning: {{ $cocopeat->is_running ? 'true' : 'false' }}, cocoOnline: {{ $cocoOnline ? 'true' : 'false' }} }"
+    <div x-data="{ tab: 'hidroponik', hydroTab: 'auto', cocoTab: 'auto', autoOpen: false, savingAuto: false, started: {{ $setting->started_at ? 'true' : 'false' }}, running: {{ $setting->is_running ? 'true' : 'false' }}, cocoOpen: false, savingCoco: false, cocoStarted: {{ $cocopeat->started_at ? 'true' : 'false' }}, cocoRunning: {{ $cocopeat->is_running ? 'true' : 'false' }} }"
         @hydro-state.window="running = $event.detail.running"
         @hydro-started.window="started = $event.detail.started"
-        @hydro-online.window="online = $event.detail.online"
         @coco-state.window="cocoRunning = $event.detail.running"
-        @coco-started.window="cocoStarted = $event.detail.started"
-        @coco-online.window="cocoOnline = $event.detail.online">
+        @coco-started.window="cocoStarted = $event.detail.started">
         <!-- Pemilih Tab -->
         <div class="flex p-1 bg-gray-200/50 rounded-xl border border-gray-200 max-w-fit mb-4">
             <button @click="tab = 'hidroponik'"
@@ -92,17 +90,16 @@
                 <div class="mt-4 flex items-start gap-2 rounded-xl border border-brandBorder bg-gray-50 px-3.5 py-3 text-[11px] leading-relaxed text-brandMuted">
                     <div>
                         <p>Mode otomatis mengunci dosing manual, parameter tetap dapat diubah.</p>
-                        <p class="mt-1.5"><strong class="text-brandText">Hentikan Alat</strong> hanya berhenti sementara tanpa panen. <strong class="text-brandText">Catat Panen</strong> mereset sesi tanam. Setelah panen, nyalakan alat dan pilih tanaman kembali.</p>
+                        <p class="mt-1.5"><strong class="text-brandText">Hentikan Alat</strong> hanya berhenti sementara tanpa panen. <strong class="text-brandText">Catat Panen</strong> mereset sesi tanam. Setelah panen, aktifkan sesi kontrol dan pilih tanaman kembali.</p>
                     </div>
                 </div>
                 <div class="mt-auto pt-4 space-y-2.5">
                     <button id="hydro-btn-start" type="button" x-show="!running" x-cloak
                         @click="started ? startHydroDevice() : autoOpen = true"
                         class="w-full flex items-center justify-center gap-1.5 min-h-10 px-3 py-2 text-xs font-semibold rounded-lg bg-brandGreen text-white hover:bg-brandGreen/90 transition">
-                        <span x-text="started ? 'Nyalakan Alat Kembali' : (online ? 'Aktifkan Sesi Kontrol' : 'Nyalakan Alat')"></span>
+                        <span x-text="started ? 'Lanjutkan Sesi Kontrol' : 'Aktifkan Sesi Kontrol'"></span>
                     </button>
-                    <p x-show="!running" x-cloak class="text-[10px] text-brandMuted text-center"
-                        x-text="online ? 'Perangkat sudah online. Aktifkan sesi kontrol agar jadwal & dosing otomatis berjalan.' : 'Nyalakan alat terlebih dahulu untuk membuka mode Otomatis/Manual.'"></p>
+                    <p x-show="!running" x-cloak class="text-[10px] text-brandMuted text-center">Aktifkan sesi kontrol untuk membuka mode Otomatis/Manual.</p>
                     <div x-show="running" x-cloak class="flex gap-2">
                         <button id="hydro-btn-auto" type="button" @click="resumeAutoMode()">Otomatis</button>
                         <button id="hydro-btn-manual" type="button" onclick="setHydroMode('manual')">Manual</button>
@@ -668,17 +665,16 @@
                 <div class="mt-4 flex items-start gap-2 rounded-xl border border-brandBorder bg-gray-50 px-3.5 py-3 text-[11px] leading-relaxed text-brandMuted">
                     <div>
                         <p>Mode otomatis mengunci pompa manual, parameter tetap dapat diubah.</p>
-                        <p class="mt-1.5"><strong class="text-brandText">Hentikan Alat</strong> hanya berhenti sementara tanpa panen. <strong class="text-brandText">Catat Panen</strong> mereset sesi tanam. Setelah panen, nyalakan alat dan pilih tanaman kembali.</p>
+                        <p class="mt-1.5"><strong class="text-brandText">Hentikan Alat</strong> hanya berhenti sementara tanpa panen. <strong class="text-brandText">Catat Panen</strong> mereset sesi tanam. Setelah panen, aktifkan sesi kontrol dan pilih tanaman kembali.</p>
                     </div>
                 </div>
                 <div class="mt-auto pt-4 space-y-2.5">
                     <button id="coco-btn-start" type="button" x-show="!cocoRunning" x-cloak
                         @click="cocoStarted ? startCocopeatDevice() : cocoOpen = true"
                         class="w-full flex items-center justify-center gap-1.5 min-h-10 px-3 py-2 text-xs font-semibold rounded-lg bg-brandGreen text-white hover:bg-brandGreen/90 transition">
-                        <span x-text="cocoStarted ? 'Nyalakan Alat Kembali' : (cocoOnline ? 'Aktifkan Sesi Kontrol' : 'Nyalakan Alat')"></span>
+                        <span x-text="cocoStarted ? 'Lanjutkan Sesi Kontrol' : 'Aktifkan Sesi Kontrol'"></span>
                     </button>
-                    <p x-show="!cocoRunning" x-cloak class="text-[10px] text-brandMuted text-center"
-                        x-text="cocoOnline ? 'Perangkat sudah online. Aktifkan sesi kontrol agar jadwal & penyiraman otomatis berjalan.' : 'Nyalakan alat terlebih dahulu untuk membuka mode Otomatis/Manual.'"></p>
+                    <p x-show="!cocoRunning" x-cloak class="text-[10px] text-brandMuted text-center">Aktifkan sesi kontrol untuk membuka mode Otomatis/Manual.</p>
                     <div x-show="cocoRunning" x-cloak class="flex gap-2">
                         <button id="coco-btn-auto" type="button" @click="resumeCocopeatAuto()">Otomatis</button>
                         <button id="coco-btn-manual" type="button" onclick="setCocopeatMode('manual')">Manual</button>
@@ -1158,7 +1154,7 @@
              */
             async function saveAutoConfig() {
                 if (HYDRO.started && !HYDRO.running) {
-                    showToast('Tekan Nyalakan Alat Kembali terlebih dahulu untuk melanjutkan sesi tanam.', 'info');
+                    showToast('Tekan Lanjutkan Sesi Kontrol terlebih dahulu untuk melanjutkan sesi tanam.', 'info');
                     return false;
                 }
 
@@ -1455,10 +1451,6 @@
                     if (coco.latest && typeof coco.latest.pompa_aktif !== 'undefined') {
                         renderCocopeatValve(!!coco.latest.pompa_aktif);
                     }
-
-                    // Label tombol "Nyalakan Alat" / "Aktifkan Sesi Kontrol" ikut menyesuaikan.
-                    window.dispatchEvent(new CustomEvent('hydro-online', { detail: { online: HYDRO.online } }));
-                    window.dispatchEvent(new CustomEvent('coco-online', { detail: { online: COCOPEAT.online } }));
                 } catch (e) {
                     // Abaikan: koneksi sedang sibuk atau offline sebentar.
                 }
@@ -2026,7 +2018,7 @@
 
             async function saveCocopeatAutoConfig() {
                 if (COCOPEAT.started && !COCOPEAT.running) {
-                    showToast('Tekan Nyalakan Alat Kembali terlebih dahulu untuk melanjutkan sesi tanam.', 'info');
+                    showToast('Tekan Lanjutkan Sesi Kontrol terlebih dahulu untuk melanjutkan sesi tanam.', 'info');
                     return false;
                 }
 
