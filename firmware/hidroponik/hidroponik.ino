@@ -74,19 +74,6 @@ constexpr long TZ_OFFSET_SECONDS = 7L * 3600L;
 constexpr uint32_t NTP_RESYNC_MS = 24UL * 60UL * 60UL * 1000UL;   // sinkron tiap 24 jam
 constexpr uint32_t NTP_RETRY_MS = 60000UL;                        // coba lagi tiap 1 menit
 
-// ==================== Daya pancar WiFi ====================
-// Default ESP32 = 19.5 dBm (~350 mA saat transmit). Itu lonjakan arus yang
-// membuat board BROWNOUT saat catu daya mepet. 8.5 dBm = paling ringan.
-// Naikkan ke WIFI_POWER_11dBm / WIFI_POWER_17dBm bila jangkauan kurang.
-#define WIFI_TX_POWER WIFI_POWER_8_5dBm
-
-// ==================== Mode uji daya ====================
-// Set 0 untuk MENONAKTIFKAN WiFi sepenuhnya (firmware tetap jalan, relay &
-// sensor tetap aktif). Gunanya: kalau dengan 0 alat boot normal tapi dengan 1
-// selalu brownout, terbukti catu daya tidak kuat untuk radio WiFi.
-// Kembalikan ke 1 setelah daya diperbaiki.
-#define WIFI_ENABLED 1
-
 // ==================== Objek ====================
 RTC_DS3231 rtc;
 LiquidCrystal_I2C *lcd = nullptr;
@@ -818,10 +805,6 @@ void updateDisplay() {
 
 // ==================== WiFi ====================
 void ensureWifi() {
-#if !WIFI_ENABLED
-  return;
-#endif
-
   if (WiFi.status() == WL_CONNECTED) return;
 
   const uint32_t nowMs = millis();
@@ -830,21 +813,11 @@ void ensureWifi() {
   lastWifiAttemptMs = nowMs;
   WiFi.disconnect();
   WiFi.mode(WIFI_STA);
-  WiFi.setTxPower(WIFI_TX_POWER);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 }
 
 void connectWifiBlocking(uint32_t timeoutMs = 15000) {
-#if !WIFI_ENABLED
-  Serial.println("[WiFi] DINONAKTIFKAN di firmware (WIFI_ENABLED 0) - mode uji daya.");
-  Serial.println("[WiFi] Relay & sensor tetap bisa dipakai lewat Serial: A500 | B500 | R");
-  return;
-#endif
-
   WiFi.mode(WIFI_STA);
-  // Turunkan daya pancar lebih dulu: lonjakan arus saat radio aktif adalah
-  // penyebab umum BROWNOUT tepat di tahap ini.
-  WiFi.setTxPower(WIFI_TX_POWER);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
   const uint32_t start = millis();
@@ -890,12 +863,6 @@ void setup() {
   Serial.println();
   Serial.printf("[BOOT] reset sebelumnya: %s (%d)\n",
                 resetReasonText(esp_reset_reason()), (int)esp_reset_reason());
-
-#if WIFI_ENABLED
-  Serial.printf("[BOOT] WiFi AKTIF, daya pancar %d dBm (default 78)\n", (int)WIFI_TX_POWER);
-#else
-  Serial.println("[BOOT] WiFi NONAKTIF - mode uji daya (WIFI_ENABLED 0)");
-#endif
 
   Serial.println("[BOOT] 1/7 pin & relay");
   analogReadResolution(12);
