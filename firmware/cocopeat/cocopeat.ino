@@ -855,9 +855,53 @@ void maybeAutoNutrientDose() {
 // "POFF"  -> tutup solenoid
 // "D3000" -> injeksi nutrisi A+B 3 detik
 // "R"     -> uji klik relay berurutan 1 detik (solenoid, pompa A, pompa B)
+// "W"     -> uji koneksi: WiFi, IP, RSSI, dan HTTP ke server
 // Berguna untuk memisahkan masalah rangkaian dari masalah server/WiFi.
 char serialBuf[16];
 uint8_t serialLen = 0;
+
+/**
+ * Uji koneksi tanpa mengubah data: cek WiFi lalu GET endpoint publik.
+ * Kalau ini gagal, seluruh aktuator dari web memang tidak akan pernah jalan.
+ */
+void ujiKoneksi() {
+  Serial.printf("[NET] WiFi=%s  IP=%s  RSSI=%d dBm  server=%s\n",
+                WiFi.status() == WL_CONNECTED ? "TERSAMBUNG" : "TERPUTUS",
+                WiFi.localIP().toString().c_str(),
+                WiFi.RSSI(),
+                SERVER_BASE_URL);
+
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("[NET] Belum tersambung. Cek SSID/password dan jangkauan hotspot.");
+    return;
+  }
+
+  // Endpoint publik (tanpa API key) supaya tidak mengubah data apa pun.
+  HTTPClient http;
+  if (!http.begin(netClient, apiBase() + "/api/sensor/latest?type=cocopeat")) {
+    Serial.println("[NET] http.begin gagal (memori/TLS?).");
+    return;
+  }
+
+  http.setConnectTimeout(6000);
+  http.setTimeout(6000);
+  http.addHeader("Accept", "application/json");
+
+  const int code = http.GET();
+  Serial.printf("[NET] GET /api/sensor/latest -> HTTP %d\n", code);
+
+  if (code == HTTP_CODE_OK) {
+    const String body = http.getString();
+    Serial.printf("[NET] server menjawab: %s\n", body.substring(0, 120).c_str());
+    Serial.println("[NET] Koneksi ke server OK. Kalau aktuator tetap diam, masalahnya di relay/daya.");
+  } else if (code < 0) {
+    Serial.println("[NET] Tidak bisa menghubungi server: cek internet hotspot / DNS.");
+  } else {
+    Serial.printf("[NET] Server menolak (HTTP %d).\n", code);
+  }
+
+  http.end();
+}
 
 /**
  * Uji klik relay tanpa HTTP dan tanpa mengubah state web.
@@ -901,6 +945,8 @@ void serviceSerial() {
     if (serialLen >= 2) {
       if (strcasecmp(serialBuf, "R") == 0) {
         ujiRelayKlik();
+      } else if (strcasecmp(serialBuf, "W") == 0) {
+        ujiKoneksi();
       } else if (strcasecmp(serialBuf, "POFF") == 0) {
         valveLockoutUntilMs = 0;   // uji manual: abaikan jeda aman
         setRelay(RELAY_VALVE, false);
