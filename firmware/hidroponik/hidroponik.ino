@@ -25,6 +25,7 @@
 #include <RTClib.h>
 #include <ArduinoJson.h>
 #include <time.h>
+#include <esp_system.h>
 
 // ==================== WiFi & server ====================
 // PENTING: ini alamat web yang sudah di-deploy, bukan localhost.
@@ -835,10 +836,35 @@ void connectWifiBlocking(uint32_t timeoutMs = 15000) {
 }
 
 // ==================== Setup ====================
+/**
+ * Nama penyebab reset terakhir. Penting: kalau "BROWNOUT" berarti daya kurang,
+ * kalau "panic" berarti ada bug/exception, kalau "software reset" berarti
+ * kode sendiri (atau watchdog) yang me-restart.
+ */
+static const char *resetReasonText(esp_reset_reason_t reason) {
+  switch (reason) {
+    case ESP_RST_POWERON: return "power-on (colok USB / tombol EN)";
+    case ESP_RST_EXT: return "reset dari pin EN eksternal";
+    case ESP_RST_SW: return "software reset (esp_restart/abort)";
+    case ESP_RST_PANIC: return "panic / exception";
+    case ESP_RST_INT_WDT: return "interrupt watchdog";
+    case ESP_RST_TASK_WDT: return "task watchdog";
+    case ESP_RST_WDT: return "watchdog lain";
+    case ESP_RST_BROWNOUT: return "BROWNOUT: tegangan turun";
+    case ESP_RST_DEEPSLEEP: return "bangun dari deep sleep";
+    default: return "tidak diketahui";
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   delay(200);
 
+  Serial.println();
+  Serial.printf("[BOOT] reset sebelumnya: %s (%d)\n",
+                resetReasonText(esp_reset_reason()), (int)esp_reset_reason());
+
+  Serial.println("[BOOT] 1/7 pin & relay");
   analogReadResolution(12);
   analogSetAttenuation(ADC_11db);
 
@@ -852,11 +878,14 @@ void setup() {
   pinMode(PIN_PUMP_B, OUTPUT);
   stopPumps(false);
 
+  Serial.println("[BOOT] 2/7 I2C");
   Wire.begin(PIN_SDA, PIN_SCL);
   Wire.setClock(100000);
 
+  Serial.println("[BOOT] 3/7 scan I2C");
   scanI2c();   // diagnostik: DS3231 harus muncul di 0x68
 
+  Serial.println("[BOOT] 4/7 RTC");
   rtcOk = rtc.begin();
   if (!rtcOk) {
     Serial.println("[RTC] DS3231 tidak terdeteksi. Cek VCC 3.3V, SDA=21, SCL=22, pull-up 4.7k.");
@@ -865,6 +894,7 @@ void setup() {
     Serial.println("[RTC] kehilangan daya, jam akan diisi dari NTP.");
   }
 
+  Serial.println("[BOOT] 5/7 LCD");
   const uint8_t lcdAddress = findLcdAddress();
   if (lcdAddress != 0) {
     lcd = new LiquidCrystal_I2C(lcdAddress, 20, 4);
@@ -877,10 +907,13 @@ void setup() {
     Serial.println("[LCD] tidak ditemukan (0x27/0x3F). Layar dilewati.");
   }
 
+  Serial.println("[BOOT] 6/7 WiFi");
   connectWifiBlocking();
+  Serial.println("[BOOT] 6/7 selesai connectWifiBlocking");
 
   netClient.setInsecure();   // uji cepat; pasang root CA bila ingin verifikasi penuh
 
+  Serial.println("[BOOT] 7/7 NTP & sensor");
   syncTime();
   bacaSensor();
 
