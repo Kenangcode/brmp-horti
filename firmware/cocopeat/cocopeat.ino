@@ -904,6 +904,30 @@ void ujiKoneksi() {
 }
 
 /**
+ * Uji polaritas modul relay satu kanal.
+ * Modul 1-channel dijual dalam dua varian: LOW trigger dan HIGH trigger.
+ * Klik saat pin LOW  -> active-LOW  (setelan RELAY_ACTIVE_LOW 1 sudah benar)
+ * Klik saat pin HIGH -> active-HIGH (ubah RELAY_ACTIVE_LOW jadi 0)
+ */
+void ujiPolaritas() {
+  Serial.println("[UJI] polaritas: solenoid pin HIGH 1 dtk, lalu LOW 1 dtk");
+
+  digitalWrite(RELAY_VALVE, HIGH);
+  Serial.println("[UJI] pin = HIGH (1 dtk) -> ada klik / LED nyala?");
+  delay(1000);
+
+  digitalWrite(RELAY_VALVE, LOW);
+  Serial.println("[UJI] pin = LOW  (1 dtk) -> ada klik / LED nyala?");
+  delay(1000);
+
+  setRelay(RELAY_VALVE, false);   // kembalikan ke OFF sesuai setelan sekarang
+
+  Serial.println("[UJI] Klik saat HIGH -> modul ACTIVE-HIGH => ubah RELAY_ACTIVE_LOW jadi 0");
+  Serial.println("[UJI] Klik saat LOW  -> modul ACTIVE-LOW  => setelan sekarang sudah benar");
+  Serial.println("[UJI] Tidak ada klik sama sekali -> cek VCC 5V, GND bersama, dan kabel IN.");
+}
+
+/**
  * Uji klik relay tanpa HTTP dan tanpa mengubah state web.
  * Kalau relay berbunyi klik tapi pompa diam -> masalah daya pompa/katup.
  * Kalau tidak ada klik sama sekali -> VCC relay, GND, atau kabel IN.
@@ -945,6 +969,8 @@ void serviceSerial() {
     if (serialLen >= 2) {
       if (strcasecmp(serialBuf, "R") == 0) {
         ujiRelayKlik();
+      } else if (strcasecmp(serialBuf, "Y") == 0) {
+        ujiPolaritas();
       } else if (strcasecmp(serialBuf, "W") == 0) {
         ujiKoneksi();
       } else if (strcasecmp(serialBuf, "POFF") == 0) {
