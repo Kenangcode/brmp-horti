@@ -853,9 +853,37 @@ void maybeAutoNutrientDose() {
 // ==================== Perintah Serial untuk uji hardware ====================
 // "P3000" -> buka solenoid 3 detik (tanpa lewat web)
 // "POFF"  -> tutup solenoid
+// "D3000" -> injeksi nutrisi A+B 3 detik
+// "R"     -> uji klik relay berurutan 1 detik (solenoid, pompa A, pompa B)
 // Berguna untuk memisahkan masalah rangkaian dari masalah server/WiFi.
 char serialBuf[16];
 uint8_t serialLen = 0;
+
+/**
+ * Uji klik relay tanpa HTTP dan tanpa mengubah state web.
+ * Kalau relay berbunyi klik tapi pompa diam -> masalah daya pompa/katup.
+ * Kalau tidak ada klik sama sekali -> VCC relay, GND, atau kabel IN.
+ */
+void ujiRelayKlik() {
+  const uint8_t pins[3] = {RELAY_VALVE, RELAY_DOSE_A, RELAY_DOSE_B};
+  const char *labels[3] = {"SOLENOID (GPIO25)", "POMPA A (GPIO26)", "POMPA B (GPIO27)"};
+
+  Serial.println("[UJI] klik relay berurutan: solenoid, pompa A, pompa B (masing-masing 1 detik)");
+
+  for (uint8_t i = 0; i < 3; i++) {
+    setRelay(pins[i], true);
+    Serial.printf("[UJI] %s NYALA (level pin=%d)\n", labels[i], digitalRead(pins[i]));
+    delay(1000);
+
+    setRelay(pins[i], false);
+    Serial.printf("[UJI] %s MATI  (level pin=%d)\n", labels[i], digitalRead(pins[i]));
+    delay(300);
+  }
+
+  Serial.println("[UJI] selesai.");
+  Serial.println("[UJI] Tidak ada klik? cek VCC relay 5V, GND bersama, dan kabel IN1/IN2/IN3.");
+  Serial.println("[UJI] Klik ada tapi pompa diam? cek sumber daya pompa/katup + relay COM-NO.");
+}
 
 void serviceSerial() {
   while (Serial.available()) {
@@ -871,7 +899,9 @@ void serviceSerial() {
     serialBuf[serialLen] = '\0';
 
     if (serialLen >= 2) {
-      if (strcasecmp(serialBuf, "POFF") == 0) {
+      if (strcasecmp(serialBuf, "R") == 0) {
+        ujiRelayKlik();
+      } else if (strcasecmp(serialBuf, "POFF") == 0) {
         valveLockoutUntilMs = 0;   // uji manual: abaikan jeda aman
         setRelay(RELAY_VALVE, false);
         valveOpen = false;

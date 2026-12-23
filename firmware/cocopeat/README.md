@@ -165,6 +165,7 @@ Untuk menguji tanpa web:
 | `P3000` | buka solenoid irigasi 3 detik |
 | `POFF` | tutup solenoid |
 | `D3000` | injeksi nutrisi A+B ke toren 3 detik |
+| `R` | uji klik relay berurutan: solenoid → pompa A → pompa B, 1 detik masing-masing |
 | `T` | sinkron ulang jam RTC dari NTP |
 | `TR` | cetak jam RTC sekarang |
 
