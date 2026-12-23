@@ -74,6 +74,13 @@ constexpr long TZ_OFFSET_SECONDS = 7L * 3600L;
 constexpr uint32_t NTP_RESYNC_MS = 24UL * 60UL * 60UL * 1000UL;   // sinkron tiap 24 jam
 constexpr uint32_t NTP_RETRY_MS = 60000UL;                        // coba lagi tiap 1 menit
 
+// ==================== Daya pancar WiFi ====================
+// Default ESP32 = 19.5 dBm (~350 mA saat transmit). Itu lonjakan arus yang
+// membuat board BROWNOUT saat catu daya mepet. 11 dBm jauh lebih ringan dan
+// biasanya cukup untuk satu ruangan. Naikkan ke WIFI_POWER_17dBm bila jangkauan
+// kurang, atau turunkan ke WIFI_POWER_8_5dBm bila masih brownout.
+#define WIFI_TX_POWER WIFI_POWER_11dBm
+
 // ==================== Objek ====================
 RTC_DS3231 rtc;
 LiquidCrystal_I2C *lcd = nullptr;
@@ -813,11 +820,15 @@ void ensureWifi() {
   lastWifiAttemptMs = nowMs;
   WiFi.disconnect();
   WiFi.mode(WIFI_STA);
+  WiFi.setTxPower(WIFI_TX_POWER);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 }
 
 void connectWifiBlocking(uint32_t timeoutMs = 15000) {
   WiFi.mode(WIFI_STA);
+  // Turunkan daya pancar lebih dulu: lonjakan arus saat radio aktif adalah
+  // penyebab umum BROWNOUT tepat di tahap ini.
+  WiFi.setTxPower(WIFI_TX_POWER);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
   const uint32_t start = millis();
