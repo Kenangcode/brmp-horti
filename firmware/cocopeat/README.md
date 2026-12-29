@@ -110,6 +110,30 @@ Mode **Otomatis** (`mode=auto`):
 Pompa selalu **non-blocking**: tidak ada `delay()` panjang, jadi relay ditutup
 tepat waktu dan data tetap terkirim selama pompa menyala.
 
+## Level sinyal relay: wajib level shifter 3.3V -> 5V
+
+Sama seperti alat hidroponik: modul relay 5V (`SRD-05VDC-SL-C`, input opto)
+**tidak mau benar-benar mati** bila `IN` hanya 3.3V, sehingga relay tetap menutup
+dan pompa/valve menyala terus. Gejala: LED modul nyala terus, tidak ada klik, dan
+tombol di web tidak berpengaruh.
+
+Cocopeat memakai **3 relay** (`RELAY_VALVE` 25, `RELAY_DOSE_A` 26, `RELAY_DOSE_B` 27),
+jadi butuh **3 kanal** -> **1 modul level shifter BSS138 4 channel** cukup.
+
+```text
+Shifter (4 ch)
+  LV  ── ESP32 3V3        HV  ── 5V (LM2596 OUT+)
+  GND ── GND              GND ── GND bersama
+  LV1 ── GPIO 25          HV1 ── IN relay solenoid
+  LV2 ── GPIO 26          HV2 ── IN relay dosing A
+  LV3 ── GPIO 27          HV3 ── IN relay dosing B
+  LV4/HV4             ── kosong
+```
+
+- Shifter tidak membalik logika -> `RELAY_ACTIVE_LOW 1` **tidak diubah**.
+- Ukur setelah terpasang: semua `IN` relay = **±5V** saat idle (semua pompa mati).
+- Total kebutuhan untuk dua alat: **2 modul** (1 hidroponik + 1 cocopeat).
+
 ## Dosing nutrisi (pompa A+B ke toren)
 
 Nutrisi disuntik ke **toren**, bukan langsung ke media. Pompa dosing memakai

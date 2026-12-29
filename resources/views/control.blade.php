@@ -26,7 +26,10 @@
         @hydro-state.window="running = $event.detail.running"
         @hydro-started.window="started = $event.detail.started"
         @coco-state.window="cocoRunning = $event.detail.running"
-        @coco-started.window="cocoStarted = $event.detail.started">
+        @coco-started.window="cocoStarted = $event.detail.started"
+        @flow-open-auto.window="hydroTab = 'auto'; autoOpen = true"
+        @flow-open-coco.window="cocoTab = 'auto'; cocoOpen = true"
+        @flow-open-param.window="hydroTab = 'auto'; cocoTab = 'auto'">
         <!-- Pemilih Tab -->
         <div class="flex p-1 bg-gray-200/50 rounded-xl border border-gray-200 max-w-fit mb-4">
             <button @click="tab = 'hidroponik'"
@@ -39,6 +42,24 @@
                 class="px-4 py-1.5 rounded-lg text-xs transition-all duration-200">
                 Media Cocopeat
             </button>
+        </div>
+
+        <!-- Alur kerja bertahap: stepper + banner "Sekarang" -->
+        <input type="hidden" id="active-tab" :value="tab">
+        <div class="modern-card p-3 sm:p-4 mb-4">
+            <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1" id="flow-steps"></div>
+            <div class="mt-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+                <div class="flex items-start gap-2 flex-1 min-w-0">
+                    <span class="mt-1 w-1.5 h-1.5 rounded-full bg-brandGreen shrink-0"></span>
+                    <p id="flow-banner-text" class="text-[11px] sm:text-xs text-brandText font-medium leading-snug">
+                        Memuat alur kerja...
+                    </p>
+                </div>
+                <button type="button" id="flow-banner-btn" onclick="flowGoActive()"
+                    class="interactive-btn shrink-0 px-3 py-1.5 bg-brandGreen text-white text-[11px] font-semibold rounded-lg">
+                    Lanjut
+                </button>
+            </div>
         </div>
 
         <!-- TAB: HIDROPONIK (Dosing Pump) -->
@@ -56,7 +77,7 @@
                 </div>
             </div>
             <!-- Mode Operasi -->
-            <div class="modern-card p-5 sm:p-6 xl:col-span-7 flex flex-col">
+            <div id="step-hydro-alat" class="modern-card p-5 sm:p-6 xl:col-span-7 flex flex-col">
                 <div class="mb-4">
                     <div class="min-w-0">
                         <h3 class="font-semibold text-sm text-brandText">Mode Operasi</h3>
@@ -627,7 +648,7 @@
             </div>
 
             <!-- Mode Operasi -->
-            <div class="modern-card p-5 sm:p-6 xl:col-span-7 flex flex-col">
+            <div id="step-coco-alat" class="modern-card p-5 sm:p-6 xl:col-span-7 flex flex-col">
                 <div class="mb-4">
                     <div class="min-w-0">
                         <h3 class="font-semibold text-sm text-brandText">Mode Operasi</h3>
@@ -1407,6 +1428,152 @@
             document.addEventListener('DOMContentLoaded', () => {
                 renderMixingState('hydro', HYDRO.mixing, 'tandon');
                 renderMixingState('coco', COCOPEAT.mixing, 'toren');
+            });
+
+            // ===== Alur kerja bertahap: stepper + banner "Sekarang" =====
+            // Urutan: 1 Alat -> 2 Tanaman -> 3 Parameter -> 4 Aktuator.
+            // Tujuan: pengguna hanya melihat satu langkah aktif + satu tombol.
+            const FLOW_META = [
+                { n: 1, label: 'Alat' },
+                { n: 2, label: 'Tanaman' },
+                { n: 3, label: 'Parameter' },
+                { n: 4, label: 'Aktuator' },
+            ];
+            let flowActiveStep = 1;
+
+            function flowTabKey() {
+                const el = document.getElementById('active-tab');
+                return (el && el.value === 'cocopeat') ? 'cocopeat' : 'hidroponik';
+            }
+
+            /** Parameter dianggap siap bila pernah disimpan, atau sesi alat sudah dimulai. */
+            function flowParamSaved(tabKey) {
+                try {
+                    if (localStorage.getItem(`hortisync.flow.param.${tabKey}`) === '1') return true;
+                } catch (e) { /* localStorage bisa diblokir */ }
+                const cfg = tabKey === 'cocopeat' ? COCOPEAT : HYDRO;
+                return !!cfg.started;
+            }
+
+            function flowMarkParamSaved(tabKey) {
+                try { localStorage.setItem(`hortisync.flow.param.${tabKey}`, '1'); } catch (e) { /* abaikan */ }
+            }
+
+            function flowData() {
+                const tabKey = flowTabKey();
+                const coco = tabKey === 'cocopeat';
+                const cfg = coco ? COCOPEAT : HYDRO;
+                return {
+                    tabKey,
+                    coco,
+                    running: !!cfg.running,
+                    plantKey: cfg.plant || '',
+                    plantLabel: (cfg.plants && cfg.plants[cfg.plant] && cfg.plants[cfg.plant].label) || '-',
+                    mixing: !!(cfg.mixing && cfg.mixing.required),
+                    paramSaved: flowParamSaved(tabKey),
+                    mode: cfg.mode,
+                };
+            }
+
+            function renderControlFlow() {
+                const wrap = document.getElementById('flow-steps');
+                if (!wrap) return;
+
+                const d = flowData();
+                const done = { 1: d.running, 2: !!d.plantKey, 3: d.paramSaved, 4: d.running && d.paramSaved };
+                flowActiveStep = !done[1] ? 1 : (!done[2] ? 2 : (!done[3] ? 3 : 4));
+
+                wrap.innerHTML = FLOW_META.map((m, i) => {
+                    const isDone = done[m.n];
+                    const isActive = m.n === flowActiveStep;
+                    const chip = isDone
+                        ? 'bg-green-50 text-green-700 border-green-300'
+                        : (isActive ? 'bg-white text-brandText border-brandGreen shadow-sm' : 'bg-brandBg text-brandMuted border-brandBorder');
+                    const badge = (isDone || isActive) ? 'bg-brandGreen text-white' : 'bg-gray-200 text-brandMuted';
+                    const arrow = i < FLOW_META.length - 1
+                        ? '<span class="text-brandMuted/60 text-[10px] shrink-0">&#8594;</span>'
+                        : '';
+                    return `<button type="button" onclick="flowGo(${m.n})"
+                        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold whitespace-nowrap transition ${chip}">
+                        <span class="w-4 h-4 rounded-full grid place-items-center text-[9px] font-bold ${badge}">${isDone ? '&#10003;' : m.n}</span>
+                        ${m.label}
+                    </button>${arrow}`;
+                }).join('');
+
+                let msg;
+                let cta;
+                const tempat = d.coco ? 'Toren' : 'Tandon';
+                if (!d.running) {
+                    msg = 'Langkah 1 — Nyalakan alat dan pilih mode operasi dulu.';
+                    cta = 'Buka Langkah 1';
+                } else if (d.mixing) {
+                    msg = `Langkah 4 — ${tempat} baru diisi nutrisi. Aduk dulu, lalu tekan "Pengadukan Selesai".`;
+                    cta = 'Buka Pengadukan';
+                } else if (!d.plantKey) {
+                    msg = 'Langkah 2 — Pilih tanaman yang sedang dibudidayakan.';
+                    cta = 'Pilih Tanaman';
+                } else if (!d.paramSaved) {
+                    msg = 'Langkah 3 — Simpan setpoint, durasi, dan jadwal.';
+                    cta = 'Isi Parameter';
+                } else if (d.mode === 'auto') {
+                    msg = `Semua langkah selesai — alat berjalan otomatis untuk ${d.plantLabel}.`;
+                    cta = 'Buka Aktuator';
+                } else {
+                    msg = `Semua langkah selesai — mode manual aktif (${d.plantLabel}).`;
+                    cta = 'Buka Aktuator';
+                }
+
+                const text = document.getElementById('flow-banner-text');
+                const btn = document.getElementById('flow-banner-btn');
+                if (text) text.textContent = msg;
+                if (btn) btn.textContent = cta;
+            }
+
+            function flowScrollTo(id) {
+                const el = document.getElementById(id);
+                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+
+            function flowGo(step) {
+                const d = flowData();
+                if (step === 1) {
+                    flowScrollTo(d.coco ? 'step-coco-alat' : 'step-hydro-alat');
+                } else if (step === 2) {
+                    window.dispatchEvent(new CustomEvent(d.coco ? 'flow-open-coco' : 'flow-open-auto'));
+                } else if (step === 3) {
+                    window.dispatchEvent(new CustomEvent('flow-open-param'));
+                    flowScrollTo(d.coco ? 'card-coco-nutrisi' : 'card-hydro-params');
+                } else {
+                    flowScrollTo(d.coco ? 'card-coco-mixing' : 'card-hydro-mixing');
+                }
+                renderControlFlow();
+            }
+
+            function flowGoActive() { flowGo(flowActiveStep); }
+
+            /** Klik tombol apa pun di kartu parameter = parameter sudah disentuh/disimpan. */
+            function flowBindParamCards() {
+                [
+                    ['card-hydro-params', 'hidroponik'],
+                    ['card-hydro-schedule', 'hidroponik'],
+                    ['card-coco-nutrisi', 'cocopeat'],
+                    ['card-coco-threshold', 'cocopeat'],
+                    ['card-coco-schedule', 'cocopeat'],
+                ].forEach(([id, tabKey]) => {
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    el.addEventListener('click', (ev) => {
+                        if (!ev.target.closest('button')) return;
+                        flowMarkParamSaved(tabKey);
+                        renderControlFlow();
+                    }, true);
+                });
+            }
+
+            document.addEventListener('DOMContentLoaded', () => {
+                renderControlFlow();
+                flowBindParamCards();
+                setInterval(renderControlFlow, 2000);
             });
 
             /**
