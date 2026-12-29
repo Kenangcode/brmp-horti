@@ -48,12 +48,8 @@
     function effRunning() { return state.demo || !!cfg().running; }
 
     function maxStep() {
-        var c = cfg();
-        if (state.demo) return 4;
-        if (!c.online) return 1;
-        if (!c.running) return 1;
-        if (!c.plant) return 2;
-        return state.saved[state.tab] ? 4 : 3;
+        // Semua langkah selalu terbuka: pengguna bebas melompat ke tahap mana pun.
+        return 4;
     }
 
     function toast(msg) {
@@ -95,6 +91,7 @@
         target.mode = s.mode || target.mode;
         target.mixing_required = !!s.mixing_required;
         target.plant = (state.tab === 'hidroponik' ? s.plant_type : s.plant_variety) || target.plant;
+        target.schedule_summary = s.schedule_summary || target.schedule_summary;
         if (state.tab !== 'hidroponik') target.pump_manual_state = s.pump_manual_state || target.pump_manual_state;
     }
 
@@ -148,34 +145,47 @@
 
     function renderStep1() {
         var c = cfg();
-        var onlineEl = el('st-online');
-        var sessionEl = el('st-session');
-        var modeEl = el('st-mode');
-
         var online = effOnline();
         var running = effRunning();
-        onlineEl.textContent = (state.demo ? 'Demo — data disimulasikan' : (c.online ? 'Online — data sensor masuk' : 'Offline — belum ada data'));
-        onlineEl.className = 'mt-1 text-sm font-semibold ' + (online ? 'text-brandGreen' : 'text-brandAlert');
-        sessionEl.textContent = running ? 'Aktif' : (c.started ? 'Berhenti (sesi tersimpan)' : 'Belum dimulai');
-        sessionEl.className = 'mt-1 text-sm font-semibold ' + (running ? 'text-brandGreen' : 'text-brandMuted');
-        modeEl.textContent = c.mode === 'auto' ? 'Otomatis' : 'Manual';
 
-        el('gate-banner').classList.toggle('hidden', online);
+        el('op-subtitle').textContent = isHydro()
+            ? 'Status utama dan kendali dosing nutrisi hidroponik.'
+            : 'Status utama dan kendali penyiraman Media Cocopeat.';
+
+        el('st-mode').textContent = c.mode === 'auto' ? 'Otomatis (Closed-Loop)' : 'Manual (Web Override)';
+
+        el('st-dot').className = 'w-2 h-2 rounded-full ' + (running ? 'bg-green-500 animate-pulse' : 'bg-gray-400');
+        var session = el('st-session');
+        session.textContent = running ? 'Alat Sedang Jalan' : (c.started ? 'Alat Berhenti (sesi tersimpan)' : 'Alat Belum Dinyalakan');
+        session.className = running ? 'text-brandGreen' : 'text-brandMuted';
+
+        var onlineEl = el('st-online');
+        onlineEl.textContent = 'Perangkat: ' + (c.online ? 'online (data masuk)' : 'offline');
+        onlineEl.className = 'text-[10px] font-semibold mt-1 ' + (c.online ? 'text-brandGreen' : 'text-brandMuted');
+
+        el('st-plant').textContent = plantLabel();
+        el('st-schedule').textContent = c.schedule_summary || 'Belum diatur';
+
         var start = el('btn-session');
-        start.textContent = c.started ? 'Nyalakan / Lanjutkan Sesi' : 'Aktifkan Sesi Kontrol';
+        start.textContent = c.started ? 'Lanjutkan Sesi Kontrol' : 'Aktifkan Sesi Kontrol';
         start.disabled = !online;
         start.classList.toggle('opacity-50', !online);
+        start.classList.toggle('cursor-not-allowed', !online);
+
+        el('session-hint').classList.toggle('hidden', running);
         el('btn-stop').classList.toggle('hidden', !running);
+        el('btn-harvest').classList.toggle('hidden', !c.started);
 
         document.querySelectorAll('[data-mode]').forEach(function (btn) {
             var on = btn.getAttribute('data-mode') === c.mode;
-            btn.className = 'px-3 py-1.5 rounded-md text-[11px] font-semibold transition ' +
-                (on ? 'bg-brandGreen text-white' : 'text-brandMuted hover:text-brandText');
+            btn.className = 'flex-1 py-1.5 text-xs font-semibold rounded-lg border transition ' +
+                (on ? 'bg-brandGreen text-white border-brandGreen' : 'bg-white text-brandMuted border-brandBorder');
         });
     }
 
 
     function renderStep2() {
+        el('st-plant-2').textContent = plantLabel();
         document.querySelectorAll('.plant-card').forEach(function (card) {
             var on = card.getAttribute('data-plant') === cfg().plant;
             card.className = 'plant-card relative text-left rounded-xl p-3 transition ' +
@@ -220,10 +230,9 @@
         el('btn-prev').classList.toggle('opacity-40', state.step === 1);
 
         var next = el('btn-next');
-        var blocked = state.step === 1 && !effRunning();
         next.textContent = state.step === 4 ? 'Selesai' : 'Lanjut →';
-        next.disabled = blocked;
-        next.classList.toggle('opacity-50', blocked);
+        next.disabled = false;
+        next.classList.remove('opacity-50');
     }
 
     /** Penanda mode demo: banner + gaya tombol. */
@@ -329,22 +338,10 @@
 
     function next() {
         var c = cfg();
-        if (state.step === 1) {
-            if (!effOnline()) { toast('Perangkat offline — data sensor belum masuk.'); return; }
-            if (!effRunning()) {
-                if (!c.plant) { goTo(2); toast('Pilih varietas tanaman dulu.'); return; }
-                startSession().then(function (ok) { if (ok) goTo(3); });
-                return;
-            }
-            goTo(c.plant ? 3 : 2);
-            return;
-        }
+        if (state.step === 1) { goTo(c.plant ? 2 : 2); return; }
         if (state.step === 2) {
             if (!c.plant) { toast('Pilih salah satu varietas.'); return; }
-            savePlant(c.plant).then(function () {
-                if (state[state.tab].running) return goTo(3);
-                startSession().then(function (ok) { if (ok) goTo(3); });
-            });
+            savePlant(c.plant).then(function () { goTo(3); });
             return;
         }
         if (state.step === 3) {
@@ -432,6 +429,29 @@
                 cfg().plant = (isHydro() ? data.setting.plant_type : data.setting.plant_variety) || slug;
             }
             toast('Varietas tanaman tersimpan.');
+            render();
+            return true;
+        }).catch(function (e) { toast(e.message); return false; });
+    }
+
+    function savePlantCurrent() {
+        if (!cfg().plant) { toast('Pilih varietas dulu.'); return Promise.resolve(false); }
+        return savePlant(cfg().plant);
+    }
+
+    /** Catat panen: mengakhiri sesi tanam dan menghentikan alat. */
+    function harvest() {
+        var c = cfg();
+        if (!c.started) { toast('Belum ada sesi tanam yang bisa dipanen.'); return Promise.resolve(false); }
+        if (!window.confirm('Catat panen dan akhiri sesi tanam? Alat akan berhenti.')) return Promise.resolve(false);
+
+        return post(R.harvest, { type: state.tab, stop_device: true }).then(function () {
+            var t = state[state.tab];
+            t.running = false;
+            t.started = false;
+            t.mode = 'manual';
+            state.saved[state.tab] = false;
+            toast('Panen dicatat. Sesi tanam direset.');
             render();
             return true;
         }).catch(function (e) { toast(e.message); return false; });
@@ -561,6 +581,8 @@
         stopSession: stopSession,
         setMode: setMode,
         selectPlant: selectPlant,
+        savePlantCurrent: savePlantCurrent,
+        harvest: harvest,
         saveParams: saveParams,
         saveSchedule: saveSchedule,
         markScheduleDirty: markScheduleDirty,

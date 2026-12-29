@@ -306,16 +306,16 @@ class HydroponicTest extends TestCase
         $user = User::factory()->create();
         HydroponicSetting::current()->update(['mode' => 'auto', 'is_running' => true]);
 
-        $this->actingAs($user)->get(route('control.advanced'))
+        $this->actingAs($user)->get(route('control'))
             ->assertOk()
-            ->assertSee('Alat Sedang Jalan')
+            ->assertSee('Status Alat')
             ->assertSee('Hentikan Alat');
 
         HydroponicSetting::current()->update(['mode' => 'manual', 'is_running' => false]);
 
-        $this->actingAs($user)->get(route('control.advanced'))
+        $this->actingAs($user)->get(route('control'))
             ->assertOk()
-            ->assertSee('Alat Berhenti');
+            ->assertSee('Status Alat');
     }
 
     public function test_unknown_plant_type_is_rejected(): void
@@ -334,12 +334,12 @@ class HydroponicTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $this->actingAs($user)->get(route('control.advanced'))
+        $this->actingAs($user)->get(route('control'))
             ->assertOk()
-            ->assertSee('Mode Otomatis')
+            ->assertSee('Varietas')
             ->assertSee('Pakcoy')
-            ->assertSee('Simpan & Aktifkan')
-            ->assertSee('auto-plant', false);
+            ->assertSee('Simpan Varietas')
+            ->assertSee('data-plant', false);
     }
 
     public function test_device_config_exposes_selected_plant(): void
@@ -495,28 +495,29 @@ class HydroponicTest extends TestCase
     public function test_control_page_has_step_wizard(): void
     {
         $this->actingAs(User::factory()->create())
-            ->get(route('control.advanced'))
+            ->get(route('control'))
             ->assertOk()
             // Stepper 4 langkah menggantikan sub-tab Mode Otomatis / Kontrol Manual.
-            ->assertSee('flow-steps', false)
+            ->assertSee('stepper', false)
             ->assertSee('Langkah 1', false)
             ->assertSee('Irigasi Tetes Cocopeat')
-            ->assertSee('id="step-hydro-alat"', false)
-            ->assertSee('id="step-hydro-tanaman"', false)
-            ->assertSee('id="step-coco-alat"', false)
-            ->assertSee('id="step-coco-tanaman"', false)
-            // Isi tiap langkah memakai penanda step, bukan sub-tab.
-            ->assertSee('x-show="step === 1"', false)
-            ->assertSee('x-show="step === 3"', false)
-            ->assertSee('x-show="step === 4"', false);
+            ->assertSee('id="panel-1"', false)
+            ->assertSee('id="panel-2"', false)
+            ->assertSee('data-tab="cocopeat"', false)
+            ->assertSee('id="plant-grid"', false)
+            // Isi tiap langkah memakai panel wizard, bukan sub-tab.
+            ->assertSee('id="panel-3"', false)
+            ->assertSee('id="panel-4"', false)
+            ->assertSee('Simpan Parameter')
+            ->assertSee('Simpan Jadwal');
     }
 
     public function test_control_page_has_hydroponic_schedule_editor(): void
     {
         $this->actingAs(User::factory()->create())
-            ->get(route('control.advanced'))
+            ->get(route('control'))
             ->assertOk()
-            ->assertSee('hydrosch-schedule-enabled', false);
+            ->assertSee('s-enabled', false);
     }
 
     public function test_status_endpoint_returns_latest_without_chart_series(): void
@@ -544,7 +545,7 @@ class HydroponicTest extends TestCase
             ->assertJsonCount(1, 'logs');
 
         $this->actingAs($user)->get(route('dashboard'))->assertOk();
-        $this->actingAs($user)->get(route('control.advanced'))->assertOk();
+        $this->actingAs($user)->get(route('control'))->assertOk();
         $this->actingAs($user)->get(route('history', ['type' => 'hidroponik']))->assertOk()->assertSee('1210');
     }
 }

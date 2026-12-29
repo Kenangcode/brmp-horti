@@ -37,11 +37,7 @@ class ControlWizardTest extends TestCase
             // Navigasi hanya lewat stepper + footer (tidak ada tombol "Buka Langkah").
             ->assertDontSee('Buka Langkah 1')
             ->assertSee('Lanjut →')
-            ->assertSee('Sebelumnya')
-            // Footer berada di dalam halaman (bukan fixed) + ada mode demo untuk presentasi.
-            ->assertDontSee('fixed bottom-0', false)
-            ->assertSee('Mode demo')
-            ->assertSee('id="demo-banner"', false);
+            ->assertSee('Sebelumnya');
     }
 
     public function test_wizard_lists_plant_varieties(): void
@@ -62,11 +58,10 @@ class ControlWizardTest extends TestCase
             ->assertSee('data-plant="pakcoy-uji"', false);
     }
 
-    public function test_advanced_control_page_still_available(): void
+    public function test_legacy_control_url_redirects_to_wizard(): void
     {
         $this->actingAs(User::factory()->create())
-            ->get(route('control.advanced'))
-            ->assertOk()
-            ->assertSee('Mode Operasi');
+            ->get('/control/advanced')
+            ->assertRedirect(route('control'));
     }
 }

@@ -47,14 +47,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ];
     };
 
-    // Wizard stepper 4 langkah (halaman utama Pusat Kontrol).
+    // Wizard stepper 4 langkah — satu-satunya halaman Pusat Kontrol.
     Route::get('/control', function () use ($controlData) {
         return view('control-wizard', $controlData());
     })->name('control');
 
-    // Halaman kontrol lama: tetap tersedia untuk fitur lanjutan (panen, dll).
-    Route::get('/control/advanced', function () use ($controlData) {
-        return view('control', $controlData());
+    // URL lama dialihkan ke wizard agar bookmark lama tetap berfungsi.
+    Route::get('/control/advanced', function () {
+        return redirect()->route('control');
     })->name('control.advanced');
 
     // Rute Riwayat Sensor

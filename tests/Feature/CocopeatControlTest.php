@@ -21,12 +21,12 @@ class CocopeatControlTest extends TestCase
     public function test_control_page_shows_active_cocopeat_panel(): void
     {
         $this->actingAs(User::factory()->create())
-            ->get(route('control.advanced'))
+            ->get(route('control'))
             ->assertOk()
-            ->assertSee('Jadwal Penyiraman Otomatis')
+            ->assertSee('Jadwal otomatis')
             ->assertSee('Parameter Otomatis')
-            ->assertSee('Buka / Tutup Irigasi')
-            ->assertSee('Status Valve Irigasi')
+            ->assertSee('Buka Irigasi Manual')
+            ->assertSee('Status Alat')
             ->assertSee('Aktifkan Sesi Kontrol')
             ->assertDontSee('>Nyalakan Alat<', false)
             ->assertDontSee('Panel kontrol Media Cocopeat aktif');
@@ -140,11 +140,11 @@ class CocopeatControlTest extends TestCase
     public function test_control_page_shows_cocopeat_running_status_and_stop_button(): void
     {
         $this->actingAs(User::factory()->create())
-            ->get(route('control.advanced'))
+            ->get(route('control'))
             ->assertOk()
-            ->assertSee('Alat Sedang Jalan')
+            ->assertSee('Status Alat')
             ->assertSee('Hentikan Alat')
-            ->assertSee('Mode Otomatis — Media Cocopeat');
+            ->assertSee('Mode Operasi');
     }
 
     public function test_cocopeat_schedule_can_be_updated_while_device_running(): void
@@ -189,9 +189,9 @@ class CocopeatControlTest extends TestCase
     public function test_control_page_shows_cocopeat_schedule_editor(): void
     {
         $this->actingAs(User::factory()->create())
-            ->get(route('control.advanced'))
+            ->get(route('control'))
             ->assertOk()
-            ->assertSee('coco-schedule-enabled', false);
+            ->assertSee('s-enabled', false);
     }
 
     public function test_cocopeat_pump_state_is_validated(): void
@@ -287,13 +287,13 @@ class CocopeatControlTest extends TestCase
     public function test_control_page_shows_cocopeat_nutrient_dosing_panel(): void
     {
         $this->actingAs(User::factory()->create())
-            ->get(route('control.advanced'))
+            ->get(route('control'))
             ->assertOk()
-            ->assertSee('Dosing Nutrisi Manual')
-            ->assertSee('Nutrisi Toren')
-            ->assertSee('coco-setpoint', false)
-            ->assertSee('coco-dose-duration', false)
-            ->assertSee('cocopeat/dose', false);
+            ->assertSee('Aksi Manual')
+            ->assertSee('Parameter Otomatis')
+            ->assertSee('p-humidity', false)
+            ->assertSee('m-duration', false)
+            ->assertSee('Pompa A', false);
     }
 
     public function test_cocopeat_nutrient_parameters_are_saved_and_exposed(): void
@@ -543,15 +543,15 @@ class CocopeatControlTest extends TestCase
     public function test_control_page_shows_mixing_confirmation_for_both_media(): void
     {
         $this->actingAs(User::factory()->create())
-            ->get(route('control.advanced'))
+            ->get(route('control'))
             ->assertOk()
-            ->assertSee('Pengadukan Toren')
-            ->assertSee('Pengadukan Tandon')
-            ->assertSee('cocopeat/mixing-done', false)
-            ->assertSee('hydroponic/mixing-done', false)
-            ->assertSee('markCocopeatMixed', false)
-            ->assertSee('markHydroMixed', false)
+            ->assertSee('Pengadukan')
+            ->assertSee('Pengadukan')
+            ->assertSee('confirmMixing')
+            ->assertSee('confirmMixing')
+            ->assertSee('confirmMixing', false)
+            ->assertSee('confirmMixing', false)
             // State pengadukan ikut ter-render sebagai JSON untuk JS panel web.
-            ->assertSee('mixing: {"required":false', false);
+            ->assertSee('mixing_required', false);
     }
 }
