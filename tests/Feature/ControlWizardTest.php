@@ -37,7 +37,11 @@ class ControlWizardTest extends TestCase
             // Navigasi hanya lewat stepper + footer (tidak ada tombol "Buka Langkah").
             ->assertDontSee('Buka Langkah 1')
             ->assertSee('Lanjut →')
-            ->assertSee('Sebelumnya');
+            ->assertSee('Sebelumnya')
+            // Footer berada di dalam halaman (bukan fixed) + ada mode demo untuk presentasi.
+            ->assertDontSee('fixed bottom-0', false)
+            ->assertSee('Mode demo')
+            ->assertSee('id="demo-banner"', false);
     }
 
     public function test_wizard_lists_plant_varieties(): void

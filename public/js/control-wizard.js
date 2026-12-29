@@ -25,6 +25,7 @@
             hidroponik: !!(init.hydro && init.hydro.started),
             cocopeat: !!(init.coco && init.coco.started),
         },
+        demo: false,
         busy: false,
     };
 
@@ -41,9 +42,14 @@
         return p ? p.label : 'Belum dipilih';
     }
 
-    /** Langkah maksimum yang terbuka: offline mengunci di langkah 1. */
+    /** Langkah maksimum yang terbuka: offline mengunci di langkah 1.
+     *  Mode demo membuka semua langkah tanpa menyentuh perangkat. */
+    function effOnline() { return state.demo || !!cfg().online; }
+    function effRunning() { return state.demo || !!cfg().running; }
+
     function maxStep() {
         var c = cfg();
+        if (state.demo) return 4;
         if (!c.online) return 1;
         if (!c.running) return 1;
         if (!c.plant) return 2;
@@ -146,18 +152,20 @@
         var sessionEl = el('st-session');
         var modeEl = el('st-mode');
 
-        onlineEl.textContent = c.online ? 'Online — data sensor masuk' : 'Offline — belum ada data';
-        onlineEl.className = 'mt-1 text-sm font-semibold ' + (c.online ? 'text-brandGreen' : 'text-brandAlert');
-        sessionEl.textContent = c.running ? 'Aktif' : (c.started ? 'Berhenti (sesi tersimpan)' : 'Belum dimulai');
-        sessionEl.className = 'mt-1 text-sm font-semibold ' + (c.running ? 'text-brandGreen' : 'text-brandMuted');
+        var online = effOnline();
+        var running = effRunning();
+        onlineEl.textContent = (state.demo ? 'Demo — data disimulasikan' : (c.online ? 'Online — data sensor masuk' : 'Offline — belum ada data'));
+        onlineEl.className = 'mt-1 text-sm font-semibold ' + (online ? 'text-brandGreen' : 'text-brandAlert');
+        sessionEl.textContent = running ? 'Aktif' : (c.started ? 'Berhenti (sesi tersimpan)' : 'Belum dimulai');
+        sessionEl.className = 'mt-1 text-sm font-semibold ' + (running ? 'text-brandGreen' : 'text-brandMuted');
         modeEl.textContent = c.mode === 'auto' ? 'Otomatis' : 'Manual';
 
-        el('gate-banner').classList.toggle('hidden', c.online);
+        el('gate-banner').classList.toggle('hidden', online);
         var start = el('btn-session');
         start.textContent = c.started ? 'Nyalakan / Lanjutkan Sesi' : 'Aktifkan Sesi Kontrol';
-        start.disabled = !c.online;
-        start.classList.toggle('opacity-50', !c.online);
-        el('btn-stop').classList.toggle('hidden', !c.running);
+        start.disabled = !online;
+        start.classList.toggle('opacity-50', !online);
+        el('btn-stop').classList.toggle('hidden', !running);
 
         document.querySelectorAll('[data-mode]').forEach(function (btn) {
             var on = btn.getAttribute('data-mode') === c.mode;
@@ -212,14 +220,37 @@
         el('btn-prev').classList.toggle('opacity-40', state.step === 1);
 
         var next = el('btn-next');
-        var blocked = state.step === 1 && !c.running;
+        var blocked = state.step === 1 && !effRunning();
         next.textContent = state.step === 4 ? 'Selesai' : 'Lanjut →';
         next.disabled = blocked;
         next.classList.toggle('opacity-50', blocked);
     }
 
+    /** Penanda mode demo: banner + gaya tombol. */
+    function renderDemo() {
+        var banner = el('demo-banner');
+        if (banner) banner.classList.toggle('hidden', !state.demo);
+        var btn = el('btn-demo');
+        if (btn) {
+            btn.textContent = state.demo ? 'Demo: aktif' : 'Mode demo';
+            btn.className = 'px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition ' +
+                (state.demo
+                    ? 'border-blue-300 bg-blue-50 text-blue-700'
+                    : 'border-dashed border-gray-300 text-brandMuted');
+        }
+    }
+
+    function toggleDemo() {
+        state.demo = !state.demo;
+        toast(state.demo
+            ? 'Mode demo aktif — semua langkah terbuka, aksi tidak dikirim ke perangkat.'
+            : 'Mode demo nonaktif — kembali memakai status perangkat sebenarnya.');
+        render();
+    }
+
     function render() {
         renderTabs();
+        renderDemo();
         renderStepper();
         renderPanels();
         renderStep1();
@@ -267,6 +298,13 @@
 
     /* ---------- Aksi ---------- */
 
+    /** Jalankan aksi secara lokal saja saat mode demo (tidak menyentuh perangkat). */
+    function sim(message) {
+        toast('Demo: ' + message);
+        render();
+        return Promise.resolve(true);
+    }
+
     function setTab(tab) {
         if (tab !== 'hidroponik' && tab !== 'cocopeat') return;
         state.tab = tab;
@@ -292,8 +330,8 @@
     function next() {
         var c = cfg();
         if (state.step === 1) {
-            if (!c.online) { toast('Perangkat offline — data sensor belum masuk.'); return; }
-            if (!c.running) {
+            if (!effOnline()) { toast('Perangkat offline — data sensor belum masuk.'); return; }
+            if (!effRunning()) {
                 if (!c.plant) { goTo(2); toast('Pilih varietas tanaman dulu.'); return; }
                 startSession().then(function (ok) { if (ok) goTo(3); });
                 return;
@@ -317,6 +355,11 @@
     }
 
     function startSession() {
+        if (state.demo) {
+            state[state.tab].running = true;
+            state[state.tab].started = true;
+            return sim('sesi kontrol diaktifkan.');
+        }
         return post(settingsUrl(), { is_running: true }).then(function (data) {
             var s = data.setting || {};
             var c = state[state.tab];
@@ -330,6 +373,10 @@
     }
 
     function stopSession() {
+        if (state.demo) {
+            state[state.tab].running = false;
+            return sim('alat dihentikan.');
+        }
         return post(settingsUrl(), { is_running: false }).then(function () {
             var c = state[state.tab];
             c.running = false;
@@ -341,6 +388,11 @@
     }
 
     function setMode(mode) {
+        if (state.demo) {
+            state[state.tab].mode = mode;
+            state[state.tab].running = true;
+            return sim('mode ' + (mode === 'auto' ? 'otomatis' : 'manual') + ' dipilih.');
+        }
         return post(settingsUrl(), { mode: mode }).then(function (data) {
             var c = state[state.tab];
             c.mode = mode;
@@ -370,6 +422,10 @@
     }
 
     function savePlant(slug) {
+        if (state.demo) {
+            cfg().plant = slug;
+            return sim('varietas tersimpan.');
+        }
         var payload = isHydro() ? { plant_type: slug } : { plant_variety: slug };
         return post(settingsUrl(), payload).then(function (data) {
             if (data.setting) {
@@ -397,6 +453,11 @@
         Object.keys(payload).forEach(function (k) {
             if (!isNaN(payload[k])) c[k] = payload[k];
         });
+
+        if (state.demo) {
+            state.saved[state.tab] = true;
+            return sim('parameter tersimpan.');
+        }
 
         return post(settingsUrl(), payload).then(function () {
             state.saved[state.tab] = true;
@@ -431,6 +492,8 @@
         var c = state[state.tab];
         Object.keys(payload).forEach(function (k) { c[k] = payload[k]; });
 
+        if (state.demo) return sim('jadwal tersimpan.');
+
         return post(settingsUrl(), payload).then(function () {
             toast('Jadwal tersimpan.');
             render();
@@ -443,6 +506,8 @@
         if (isNaN(duration) || duration < 1) duration = 1;
         if (duration > 10) duration = 10;
 
+        if (state.demo) return sim('pompa ' + pump + ' dijalankan ' + duration + ' detik.');
+
         return post(doseUrl(), { pump: pump, duration_seconds: duration }).then(function () {
             toast('Perintah dosing ' + pump + ' dikirim (' + duration + ' dtk).');
             return true;
@@ -452,6 +517,10 @@
     function toggleValve() {
         var c = state.coco;
         var next = c.pump_manual_state === 'on' ? 'off' : 'on';
+        if (state.demo) {
+            c.pump_manual_state = next;
+            return sim(next === 'on' ? 'irigasi dibuka.' : 'irigasi ditutup.');
+        }
         return post(R.cocoSettings, { pump_manual_state: next }).then(function () {
             c.pump_manual_state = next;
             toast(next === 'on' ? 'Perintah buka irigasi dikirim.' : 'Perintah tutup irigasi dikirim.');
@@ -461,6 +530,10 @@
     }
 
     function confirmMixing() {
+        if (state.demo) {
+            cfg().mixing_required = false;
+            return sim('pengadukan dikonfirmasi.');
+        }
         return post(mixingUrl(), {}).then(function () {
             cfg().mixing_required = false;
             toast('Pengadukan dikonfirmasi. Aktuasi otomatis kembali aktif.');
@@ -472,6 +545,7 @@
     /* ---------- Polling status ---------- */
 
     function refresh() {
+        if (state.demo) return Promise.resolve();
         return fetch(statusUrl(), { headers: { 'Accept': 'application/json' } })
             .then(function (res) { return res.json(); })
             .then(function (data) { hydrateFromStatus(data); render(); })
@@ -494,6 +568,7 @@
         dose: dose,
         toggleValve: toggleValve,
         confirmMixing: confirmMixing,
+        toggleDemo: toggleDemo,
         refresh: refresh,
     };
 

@@ -67,7 +67,7 @@
         ];
     @endphp
 
-    <div class="bg-[#f8fafc] -mx-4 md:-mx-6 px-4 md:px-6 pt-2 pb-28" id="wizard-root">
+    <div class="bg-[#f8fafc] -mx-4 md:-mx-6 px-4 md:px-6 pt-2 pb-6" id="wizard-root">
         <!-- Header -->
         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-5">
             <div>
@@ -83,7 +83,16 @@
                 </div>
                 <a href="{{ route('control.advanced') }}"
                     class="text-[11px] font-semibold text-brandMuted hover:text-brandGreen transition">Kontrol lanjutan</a>
+                <button type="button" id="btn-demo" onclick="Wizard.toggleDemo()"
+                    class="px-2.5 py-1.5 rounded-lg border border-dashed border-gray-300 text-[11px] font-semibold text-brandMuted">Mode demo</button>
             </div>
+        </div>
+
+        <!-- Penanda mode demo -->
+        <div id="demo-banner" class="hidden mb-4 rounded-xl bg-blue-50 px-4 py-2.5">
+            <p class="text-[11px] font-medium text-blue-800">
+                Mode demo aktif — status dan aksi disimulasikan untuk presentasi. Tidak ada perintah yang dikirim ke perangkat.
+            </p>
         </div>
         <!-- Stepper -->
         <div class="bg-white rounded-2xl shadow-sm px-4 md:px-8 py-5 mb-4">
@@ -291,10 +300,10 @@
             </div>
         </section>
 
-        <!-- Footer navigasi -->
-        <div class="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur border-t border-gray-200">
-            <div class="max-w-7xl mx-auto px-4 md:px-6 py-2.5 flex items-center gap-3">
-                <p id="footer-summary" class="text-[11px] text-brandMuted leading-snug flex-1 min-w-0 truncate">—</p>
+        <!-- Footer navigasi (di dalam halaman, tidak menutupi sidebar) -->
+        <div class="mt-4 bg-white rounded-2xl shadow-sm px-4 md:px-6 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
+            <p id="footer-summary" class="text-[11px] text-brandMuted leading-snug flex-1 min-w-0">—</p>
+            <div class="flex items-center gap-2 sm:justify-end">
                 <button type="button" id="btn-prev" onclick="Wizard.prev()"
                     class="px-3 py-1.5 rounded-lg border border-gray-200 text-[11px] font-semibold text-brandMuted">← Sebelumnya</button>
                 <button type="button" id="btn-next" onclick="Wizard.next()"
