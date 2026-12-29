@@ -120,6 +120,10 @@
                     <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Tanaman Aktif</p>
                     <p id="st-plant" class="text-xs font-bold text-brandGreen mt-0.5">—</p>
                 </div>
+                <div id="st-valve-box" class="px-3.5 py-3 bg-brandBg rounded-xl border border-brandBorder sm:col-span-2 hidden">
+                    <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Status Valve Irigasi</p>
+                    <p id="st-valve" class="text-xs font-bold mt-0.5 text-brandMuted">—</p>
+                </div>
                 <div class="px-3.5 py-3 bg-brandBg rounded-xl border border-brandBorder sm:col-span-2">
                     <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Jadwal</p>
                     <p id="st-schedule" class="text-xs font-semibold text-brandText mt-0.5">—</p>

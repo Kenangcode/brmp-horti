@@ -166,6 +166,18 @@
         el('st-plant').textContent = plantLabel();
         el('st-schedule').textContent = c.schedule_summary || 'Belum diatur';
 
+        // Status valve hanya relevan untuk cocopeat (solenoid NC).
+        var valveBox = el('st-valve-box');
+        var valve = el('st-valve');
+        if (valveBox && valve) {
+            valveBox.classList.toggle('hidden', isHydro());
+            if (!isHydro()) {
+                var open = c.pump_manual_state === 'on' || !!c.valve_open;
+                valve.textContent = open ? 'Terbuka (air mengalir)' : 'Tertutup';
+                valve.className = 'text-xs font-bold mt-0.5 ' + (open ? 'text-brandGreen' : 'text-brandMuted');
+            }
+        }
+
         var start = el('btn-session');
         start.textContent = c.started ? 'Lanjutkan Sesi Kontrol' : 'Aktifkan Sesi Kontrol';
         start.disabled = !online;
