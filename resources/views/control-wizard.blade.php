@@ -138,7 +138,7 @@
             <div class="mt-4 space-y-2.5">
                 <button type="button" id="btn-session" onclick="Wizard.startSession()"
                     class="w-full flex items-center justify-center min-h-10 px-3 py-2 text-xs font-semibold rounded-lg bg-brandGreen text-white hover:bg-brandGreen/90 transition">Aktifkan Sesi Kontrol</button>
-                <p id="session-hint" class="text-[10px] text-brandMuted text-center">Aktifkan sesi kontrol untuk membuka mode Otomatis/Manual.</p>
+                <p id="session-hint" class="text-[10px] text-brandMuted text-center">Pilih varietas di Langkah 2, lalu aktifkan sesi kontrol.</p>
                 <div class="flex gap-2">
                     <button type="button" data-mode="auto" onclick="Wizard.setMode('auto')"
                         class="flex-1 py-1.5 text-xs font-semibold rounded-lg border transition">Otomatis</button>

@@ -184,7 +184,13 @@
         start.classList.toggle('opacity-50', !online);
         start.classList.toggle('cursor-not-allowed', !online);
 
-        el('session-hint').classList.toggle('hidden', running);
+        var hint = el('session-hint');
+        if (hint) {
+            hint.classList.toggle('hidden', running);
+            hint.textContent = !c.plant
+                ? 'Belum ada varietas dipilih — buka Langkah 2, lalu aktifkan sesi kontrol.'
+                : 'Tekan Aktifkan Sesi Kontrol untuk memulai.';
+        }
         el('btn-stop').classList.toggle('hidden', !running);
         el('btn-harvest').classList.toggle('hidden', !c.started);
 
@@ -364,6 +370,13 @@
     }
 
     function startSession() {
+        var c = cfg();
+        // Server mewajibkan varietas tanaman sudah dipilih sebelum sesi pertama.
+        if (!c.plant) {
+            goTo(2);
+            toast('Pilih varietas tanaman dulu, lalu tekan Aktifkan Sesi Kontrol.');
+            return Promise.resolve(false);
+        }
         if (state.demo) {
             cfg().running = true;
             cfg().started = true;
@@ -448,7 +461,12 @@
 
     function savePlantCurrent() {
         if (!cfg().plant) { toast('Pilih varietas dulu.'); return Promise.resolve(false); }
-        return savePlant(cfg().plant);
+        return savePlant(cfg().plant).then(function (ok) {
+            if (!ok) return false;
+            // Langsung aktifkan sesi agar alat tidak berhenti di status "Belum Dinyalakan".
+            if (cfg().running) return true;
+            return startSession();
+        });
     }
 
     /** Catat panen: mengakhiri sesi tanam dan menghentikan alat. */
