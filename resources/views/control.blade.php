@@ -20,6 +20,15 @@
         <p class="text-brandMuted mt-1 text-sm">Kelola dosing nutrisi hidroponik dan penyiraman Media Cocopeat.</p>
     </div>
 
+    {{-- Penanda: ini halaman kontrol rinci (lama), bukan wizard utama. --}}
+    <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5">
+        <p class="text-[11px] leading-relaxed text-amber-800">
+            Ini halaman <strong>kontrol rinci (versi lama)</strong> — dipakai untuk catat panen dan kontrol teknis penuh.
+            Untuk alur bertahap, buka
+            <a href="{{ route('control') }}" class="font-semibold underline">Pusat Kontrol (wizard 4 langkah)</a>.
+        </p>
+    </div>
+
     <!-- Notifikasi feedback ditampilkan via pop up ringan (SweetAlert2) -->
 
     <div x-data="{ tab: 'hidroponik', step: 1, hydroTab: 'auto', cocoTab: 'auto', autoOpen: false, savingAuto: false, started: {{ $setting->started_at ? 'true' : 'false' }}, running: {{ $setting->is_running ? 'true' : 'false' }}, cocoOpen: false, savingCoco: false, cocoStarted: {{ $cocopeat->started_at ? 'true' : 'false' }}, cocoRunning: {{ $cocopeat->is_running ? 'true' : 'false' }} }"

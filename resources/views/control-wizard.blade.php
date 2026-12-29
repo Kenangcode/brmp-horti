@@ -82,7 +82,8 @@
                         class="px-3 py-1.5 rounded-lg text-[11px] font-semibold transition">Irigasi Tetes Cocopeat</button>
                 </div>
                 <a href="{{ route('control.advanced') }}"
-                    class="text-[11px] font-semibold text-brandMuted hover:text-brandGreen transition">Kontrol lanjutan</a>
+                    title="Halaman kontrol rinci (versi lama): panen, kontrol manual teknis, pengaturan penuh"
+                    class="text-[11px] font-semibold text-brandMuted hover:text-brandGreen transition">Kontrol rinci ↗</a>
                 <button type="button" id="btn-demo" onclick="Wizard.toggleDemo()"
                     class="px-2.5 py-1.5 rounded-lg border border-dashed border-gray-300 text-[11px] font-semibold text-brandMuted">Mode demo</button>
             </div>
@@ -300,12 +301,12 @@
             </div>
         </section>
 
-        <!-- Footer navigasi (di dalam halaman, tidak menutupi sidebar) -->
-        <div class="mt-4 bg-white rounded-2xl shadow-sm px-4 md:px-6 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
-            <p id="footer-summary" class="text-[11px] text-brandMuted leading-snug flex-1 min-w-0">—</p>
+        <!-- Navigasi langkah: tombol saja, tanpa panel -->
+        <div class="mt-5 flex flex-col sm:flex-row sm:items-center gap-2">
+            <p id="footer-summary" class="text-[11px] text-brandMuted flex-1 min-w-0">—</p>
             <div class="flex items-center gap-2 sm:justify-end">
                 <button type="button" id="btn-prev" onclick="Wizard.prev()"
-                    class="px-3 py-1.5 rounded-lg border border-gray-200 text-[11px] font-semibold text-brandMuted">← Sebelumnya</button>
+                    class="px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-[11px] font-semibold text-brandMuted">← Sebelumnya</button>
                 <button type="button" id="btn-next" onclick="Wizard.next()"
                     class="px-4 py-1.5 rounded-lg bg-brandGreen text-white text-[11px] font-semibold">Lanjut →</button>
             </div>
