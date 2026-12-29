@@ -113,10 +113,26 @@
                     </span>
                     <span id="sensor-status" class="text-brandText hidden md:inline">memuat…</span>
                 </div>
-                <button type="button" disabled title="Fitur notifikasi belum tersedia" aria-label="Notifikasi (belum tersedia)"
-                    class="text-brandMuted/50 relative transition hidden sm:block cursor-not-allowed opacity-60">
-                    <i class="fa-solid fa-bell text-lg"></i>
-                </button>
+                <div class="relative hidden sm:block" x-data="{ notifOpen: false }">
+                    <button type="button" @click="notifOpen = !notifOpen" @click.away="notifOpen = false"
+                        aria-label="Notifikasi" title="Notifikasi"
+                        class="relative text-brandMuted hover:text-brandGreen transition px-1 py-1">
+                        <i class="fa-solid fa-bell text-lg"></i>
+                        <span id="alert-badge"
+                            class="hidden absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-brandAlert text-white text-[9px] font-bold grid place-items-center">0</span>
+                    </button>
+                    <div x-show="notifOpen" x-transition x-cloak
+                        class="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-lg border border-brandBorder z-50 overflow-hidden">
+                        <div class="flex items-center justify-between px-3.5 py-2 border-b border-gray-100">
+                            <p class="text-xs font-semibold text-brandText">Notifikasi</p>
+                            <button type="button" onclick="Alerts.markAllRead()"
+                                class="text-[10px] font-semibold text-brandMuted hover:text-brandGreen transition">Tandai dibaca</button>
+                        </div>
+                        <div id="alert-list" class="max-h-72 overflow-y-auto divide-y divide-gray-100">
+                            <p class="px-3.5 py-6 text-center text-[11px] text-brandMuted">Memuat…</p>
+                        </div>
+                    </div>
+                </div>
                 
                 <!-- Profil Dropdown -->
                 <div class="relative">
@@ -187,5 +203,6 @@
     </script>
     {{ $scripts ?? '' }}
     <script src="{{ asset('js/device-status.js') }}"></script>
+    <script src="{{ asset('js/alerts.js') }}"></script>
 </body>
 </html>

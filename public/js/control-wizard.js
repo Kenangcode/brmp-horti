@@ -607,6 +607,10 @@
     };
 
     document.addEventListener('DOMContentLoaded', function () {
+        // Deep-link dari lonceng: /control?step=4 langsung membuka langkah tersebut.
+        var requested = parseInt(new URLSearchParams(window.location.search).get('step') || '', 10);
+        if (requested >= 1 && requested <= 4) state.step = requested;
+
         fillScheduleForms();
         render();
         refresh();

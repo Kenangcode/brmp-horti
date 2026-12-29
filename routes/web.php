@@ -11,6 +11,7 @@ use App\Http\Controllers\PlantVarietyController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\UserController;
 use App\Models\CocopeatSetting;
+use App\Models\DosingCommand;
 use App\Models\DosingLog;
 use App\Models\HydroponicSetting;
 use App\Models\SensorData;
@@ -67,6 +68,78 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         return response()->json($result);
     })->name('status.devices');
+
+    // Notifikasi operasional untuk lonceng di top bar (prioritas 1-3).
+    Route::get('/alerts', function () {
+        $since = now()->subMinutes(2);
+        $alerts = [];
+        $controlUrl = route('control');
+
+        // 1) Perangkat offline: tidak ada data sensor dalam 2 menit terakhir.
+        $devices = [
+            'hidroponik' => 'Hidroponik DFT',
+            'cocopeat' => 'Irigasi Tetes Cocopeat',
+        ];
+
+        foreach ($devices as $type => $label) {
+            $latest = SensorData::where('type', $type)->latest()->first();
+            if ($latest !== null && $latest->created_at->greaterThan($since)) {
+                continue;
+            }
+
+            $alerts[] = [
+                'id' => 'offline-'.$type,
+                'level' => 'critical',
+                'title' => $label.' offline',
+                'message' => $latest === null
+                    ? 'Belum ada data sensor yang masuk.'
+                    : 'Data terakhir '.$latest->created_at->diffForHumans().'.',
+                'url' => $controlUrl.'?step=1',
+            ];
+        }
+
+        // 2) Menunggu pengadukan manual.
+        if (HydroponicSetting::current()->mixingRequired()) {
+            $alerts[] = [
+                'id' => 'mixing-hidroponik',
+                'level' => 'warning',
+                'title' => 'Tandon belum diaduk',
+                'message' => 'Nutrisi baru masuk. Aduk lalu tekan "Pengadukan Selesai".',
+                'url' => $controlUrl.'?step=4',
+            ];
+        }
+
+        if (CocopeatSetting::current()->mixingRequired()) {
+            $alerts[] = [
+                'id' => 'mixing-cocopeat',
+                'level' => 'warning',
+                'title' => 'Toren belum diaduk',
+                'message' => 'Nutrisi baru masuk. Aduk lalu tekan "Pengadukan Selesai".',
+                'url' => $controlUrl.'?step=4',
+            ];
+        }
+
+        // 3) Perintah dosing tertunda: belum diambil perangkat setelah 15 detik.
+        $stale = DosingCommand::where('status', 'pending')
+            ->where('created_at', '<', now()->subSeconds(15))
+            ->get();
+
+        foreach ($stale->groupBy('media') as $media => $rows) {
+            $alerts[] = [
+                'id' => 'pending-'.$media,
+                'level' => 'warning',
+                'title' => $rows->count().' perintah dosing tertunda',
+                'message' => 'Perangkat '.($media === 'cocopeat' ? 'cocopeat' : 'hidroponik')
+                    .' belum mengambil perintah. Cek koneksi alat.',
+                'url' => $controlUrl.'?step=4',
+            ];
+        }
+
+        return response()->json([
+            'count' => count($alerts),
+            'alerts' => $alerts,
+        ]);
+    })->name('alerts');
 
     // URL lama dialihkan ke wizard agar bookmark lama tetap berfungsi.
     Route::get('/control/advanced', function () {
