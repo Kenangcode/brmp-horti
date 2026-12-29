@@ -68,7 +68,7 @@ class PlantVarietyManagementTest extends TestCase
         $this->assertNotNull($variety->image_path);
         Storage::disk('public')->assertExists($variety->image_path);
 
-        $this->actingAs($admin)->get('/control')
+        $this->actingAs($admin)->get('/control/advanced')
             ->assertOk()
             ->assertSee('Selada Keriting');
 
@@ -170,7 +170,7 @@ class PlantVarietyManagementTest extends TestCase
             'setpoint_ppm' => 1050,
         ]);
 
-        $this->actingAs($admin)->get('/control')
+        $this->actingAs($admin)->get('/control/advanced')
             ->assertOk()
             ->assertSee('coco-plant-select', false)
             ->assertSee('Tomat Cherry');

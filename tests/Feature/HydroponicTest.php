@@ -306,14 +306,14 @@ class HydroponicTest extends TestCase
         $user = User::factory()->create();
         HydroponicSetting::current()->update(['mode' => 'auto', 'is_running' => true]);
 
-        $this->actingAs($user)->get(route('control'))
+        $this->actingAs($user)->get(route('control.advanced'))
             ->assertOk()
             ->assertSee('Alat Sedang Jalan')
             ->assertSee('Hentikan Alat');
 
         HydroponicSetting::current()->update(['mode' => 'manual', 'is_running' => false]);
 
-        $this->actingAs($user)->get(route('control'))
+        $this->actingAs($user)->get(route('control.advanced'))
             ->assertOk()
             ->assertSee('Alat Berhenti');
     }
@@ -334,7 +334,7 @@ class HydroponicTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $this->actingAs($user)->get(route('control'))
+        $this->actingAs($user)->get(route('control.advanced'))
             ->assertOk()
             ->assertSee('Mode Otomatis')
             ->assertSee('Pakcoy')
@@ -495,7 +495,7 @@ class HydroponicTest extends TestCase
     public function test_control_page_has_step_wizard(): void
     {
         $this->actingAs(User::factory()->create())
-            ->get(route('control'))
+            ->get(route('control.advanced'))
             ->assertOk()
             // Stepper 4 langkah menggantikan sub-tab Mode Otomatis / Kontrol Manual.
             ->assertSee('flow-steps', false)
@@ -514,7 +514,7 @@ class HydroponicTest extends TestCase
     public function test_control_page_has_hydroponic_schedule_editor(): void
     {
         $this->actingAs(User::factory()->create())
-            ->get(route('control'))
+            ->get(route('control.advanced'))
             ->assertOk()
             ->assertSee('hydrosch-schedule-enabled', false);
     }
@@ -544,7 +544,7 @@ class HydroponicTest extends TestCase
             ->assertJsonCount(1, 'logs');
 
         $this->actingAs($user)->get(route('dashboard'))->assertOk();
-        $this->actingAs($user)->get(route('control'))->assertOk();
+        $this->actingAs($user)->get(route('control.advanced'))->assertOk();
         $this->actingAs($user)->get(route('history', ['type' => 'hidroponik']))->assertOk()->assertSee('1210');
     }
 }

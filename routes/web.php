@@ -26,7 +26,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // Rute Halaman Kontrol Irigasi (Dikembalikan)
-    Route::get('/control', function () {
+    $controlData = function () {
         // "Online" = perangkat masih mengirim data sensor dalam 2 menit terakhir.
         // Berbeda dari `is_running` yang menandakan sesi kontrol di web.
         $onlineSince = now()->subMinutes(2);
@@ -34,7 +34,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         $cocoLatest = SensorData::where('type', 'cocopeat')->latest()->first();
         $hydroLatest = SensorData::where('type', 'hidroponik')->latest()->first();
 
-        return view('control', [
+        return [
             'setting' => HydroponicSetting::current(),
             'cocopeat' => $cocopeat,
             'hydroOnline' => $hydroLatest !== null && $hydroLatest->created_at->greaterThan($onlineSince),
@@ -44,8 +44,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
             'cocoValve' => $cocoLatest !== null
                 ? (bool) $cocoLatest->pompa_aktif
                 : $cocopeat->pump_manual_state === 'on',
-        ]);
+        ];
+    };
+
+    // Wizard stepper 4 langkah (halaman utama Pusat Kontrol).
+    Route::get('/control', function () use ($controlData) {
+        return view('control-wizard', $controlData());
     })->name('control');
+
+    // Halaman kontrol lama: tetap tersedia untuk fitur lanjutan (panen, dll).
+    Route::get('/control/advanced', function () use ($controlData) {
+        return view('control', $controlData());
+    })->name('control.advanced');
 
     // Rute Riwayat Sensor
     Route::get('/history', function (Request $request) {

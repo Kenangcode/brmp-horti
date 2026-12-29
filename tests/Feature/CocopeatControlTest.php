@@ -21,7 +21,7 @@ class CocopeatControlTest extends TestCase
     public function test_control_page_shows_active_cocopeat_panel(): void
     {
         $this->actingAs(User::factory()->create())
-            ->get(route('control'))
+            ->get(route('control.advanced'))
             ->assertOk()
             ->assertSee('Jadwal Penyiraman Otomatis')
             ->assertSee('Parameter Otomatis')
@@ -140,7 +140,7 @@ class CocopeatControlTest extends TestCase
     public function test_control_page_shows_cocopeat_running_status_and_stop_button(): void
     {
         $this->actingAs(User::factory()->create())
-            ->get(route('control'))
+            ->get(route('control.advanced'))
             ->assertOk()
             ->assertSee('Alat Sedang Jalan')
             ->assertSee('Hentikan Alat')
@@ -189,7 +189,7 @@ class CocopeatControlTest extends TestCase
     public function test_control_page_shows_cocopeat_schedule_editor(): void
     {
         $this->actingAs(User::factory()->create())
-            ->get(route('control'))
+            ->get(route('control.advanced'))
             ->assertOk()
             ->assertSee('coco-schedule-enabled', false);
     }
@@ -287,7 +287,7 @@ class CocopeatControlTest extends TestCase
     public function test_control_page_shows_cocopeat_nutrient_dosing_panel(): void
     {
         $this->actingAs(User::factory()->create())
-            ->get(route('control'))
+            ->get(route('control.advanced'))
             ->assertOk()
             ->assertSee('Dosing Nutrisi Manual')
             ->assertSee('Nutrisi Toren')
@@ -543,7 +543,7 @@ class CocopeatControlTest extends TestCase
     public function test_control_page_shows_mixing_confirmation_for_both_media(): void
     {
         $this->actingAs(User::factory()->create())
-            ->get(route('control'))
+            ->get(route('control.advanced'))
             ->assertOk()
             ->assertSee('Pengadukan Toren')
             ->assertSee('Pengadukan Tandon')
