@@ -298,8 +298,14 @@
                     <h3 class="font-semibold text-sm text-brandText">Aksi Manual</h3>
                     <p class="text-[11px] text-brandMuted mt-0.5">Perintah langsung ke ESP32, mengabaikan jadwal.</p>
 
+                    <div class="mt-3 hidden rounded-xl bg-amber-50 px-3.5 py-3" id="manual-gate">
+                        <p id="manual-gate-text" class="text-[11px] font-medium text-amber-800"></p>
+                        <button type="button" id="manual-gate-btn" onclick="Wizard.fixManualGate()"
+                            class="mt-2 px-3 py-1.5 rounded-lg bg-brandGreen text-white text-[11px] font-semibold">Aktifkan</button>
+                    </div>
+
                     <div id="manual-valve" class="mt-4 hidden">
-                        <button type="button" id="btn-valve" onclick="Wizard.toggleValve()"
+                        <button type="button" id="btn-valve" data-requires-manual onclick="Wizard.toggleValve()"
                             class="w-full px-4 py-2.5 rounded-lg bg-brandGreen text-white text-xs font-semibold">Buka Irigasi Manual</button>
                         <p class="text-[10px] text-brandMuted mt-1.5">Hanya berlaku pada mode manual.</p>
                     </div>
@@ -307,15 +313,15 @@
                     <div class="mt-4">
                         <label class="block">
                             <span class="text-[10px] uppercase tracking-wider font-bold text-brandMuted">Durasi dosing (detik)</span>
-                            <input id="m-duration" type="number" min="1" max="10"
+                            <input id="m-duration" type="number" min="1" max="10" data-requires-manual
                                 class="mt-1 w-full rounded-lg bg-[#f8fafc] px-3 py-2 text-xs text-brandText focus:outline-none focus:ring-1 focus:ring-brandGreen">
                         </label>
                         <div class="mt-2.5 grid grid-cols-3 gap-2">
-                            <button type="button" onclick="Wizard.dose('A')"
+                            <button type="button" data-requires-manual onclick="Wizard.dose('A')"
                                 class="px-3 py-2 rounded-lg bg-brandGreen text-white text-xs font-semibold hover:bg-brandGreen/90 transition">Pompa A</button>
-                            <button type="button" onclick="Wizard.dose('B')"
+                            <button type="button" data-requires-manual onclick="Wizard.dose('B')"
                                 class="px-3 py-2 rounded-lg bg-brandGreen text-white text-xs font-semibold hover:bg-brandGreen/90 transition">Pompa B</button>
-                            <button type="button" onclick="Wizard.dose('AB')"
+                            <button type="button" data-requires-manual onclick="Wizard.dose('AB')"
                                 class="px-3 py-2 rounded-lg bg-brandGreen text-white text-xs font-semibold hover:bg-brandGreen/90 transition">A + B</button>
                         </div>
                     </div>

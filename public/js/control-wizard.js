@@ -231,6 +231,51 @@
             text.textContent = 'Belum ada nutrisi baru.';
         }
         el('btn-valve').textContent = c.pump_manual_state === 'on' ? 'Tutup Irigasi Manual' : 'Buka Irigasi Manual';
+        renderManualGate();
+    }
+
+    /**
+     * Dosing/irigasi manual hanya boleh saat sesi aktif DAN mode manual.
+     * Tampilkan alasannya + tombol perbaikan sekali klik.
+     */
+    function renderManualGate() {
+        var c = cfg();
+        var gate = el('manual-gate');
+        var text = el('manual-gate-text');
+        var btn = el('manual-gate-btn');
+        if (!gate) return;
+
+        var blocked = !c.running || c.mode !== 'manual';
+        gate.classList.toggle('hidden', !blocked);
+
+        if (blocked) {
+            if (!c.running) {
+                if (text) text.textContent = 'Sesi kontrol belum aktif, jadi perintah manual tidak akan diterima alat.';
+                if (btn) {
+                    btn.textContent = 'Aktifkan Sesi Kontrol';
+                    btn.dataset.action = 'start';
+                }
+            } else {
+                if (text) text.textContent = 'Mode Otomatis sedang aktif, sehingga dosing dan irigasi manual dikunci.';
+                if (btn) {
+                    btn.textContent = 'Pakai Mode Manual';
+                    btn.dataset.action = 'manual';
+                }
+            }
+        }
+
+        document.querySelectorAll('[data-requires-manual]').forEach(function (node) {
+            node.disabled = blocked;
+            node.classList.toggle('opacity-50', blocked);
+            node.classList.toggle('cursor-not-allowed', blocked);
+        });
+    }
+
+    function fixManualGate() {
+        var btn = el('manual-gate-btn');
+        var action = btn ? btn.dataset.action : '';
+        if (action === 'start') return startSession();
+        return setMode('manual');
     }
 
     function renderFooter() {
@@ -620,6 +665,7 @@
         dose: dose,
         toggleValve: toggleValve,
         confirmMixing: confirmMixing,
+        fixManualGate: fixManualGate,
         toggleDemo: toggleDemo,
         refresh: refresh,
     };
