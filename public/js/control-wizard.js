@@ -353,13 +353,13 @@
 
     function startSession() {
         if (state.demo) {
-            state[state.tab].running = true;
-            state[state.tab].started = true;
+            cfg().running = true;
+            cfg().started = true;
             return sim('sesi kontrol diaktifkan.');
         }
         return post(settingsUrl(), { is_running: true }).then(function (data) {
             var s = data.setting || {};
-            var c = state[state.tab];
+            var c = cfg();
             c.running = true;
             c.started = true;
             c.mode = s.mode || c.mode;
@@ -371,11 +371,11 @@
 
     function stopSession() {
         if (state.demo) {
-            state[state.tab].running = false;
+            cfg().running = false;
             return sim('alat dihentikan.');
         }
         return post(settingsUrl(), { is_running: false }).then(function () {
-            var c = state[state.tab];
+            var c = cfg();
             c.running = false;
             c.started = true;
             toast('Alat dihentikan (sesi tersimpan).');
@@ -386,12 +386,12 @@
 
     function setMode(mode) {
         if (state.demo) {
-            state[state.tab].mode = mode;
-            state[state.tab].running = true;
+            cfg().mode = mode;
+            cfg().running = true;
             return sim('mode ' + (mode === 'auto' ? 'otomatis' : 'manual') + ' dipilih.');
         }
         return post(settingsUrl(), { mode: mode }).then(function (data) {
-            var c = state[state.tab];
+            var c = cfg();
             c.mode = mode;
             if (data.setting && typeof data.setting.is_running === 'boolean') c.running = data.setting.is_running;
             toast(mode === 'auto' ? 'Mode otomatis aktif.' : 'Mode manual aktif.');
@@ -446,7 +446,7 @@
         if (!window.confirm('Catat panen dan akhiri sesi tanam? Alat akan berhenti.')) return Promise.resolve(false);
 
         return post(R.harvest, { type: state.tab, stop_device: true }).then(function () {
-            var t = state[state.tab];
+            var t = cfg();
             t.running = false;
             t.started = false;
             t.mode = 'manual';
@@ -469,7 +469,7 @@
             dose_duration_seconds: parseInt(el('p-duration-coco').value, 10),
         };
 
-        var c = state[state.tab];
+        var c = cfg();
         Object.keys(payload).forEach(function (k) {
             if (!isNaN(payload[k])) c[k] = payload[k];
         });
@@ -509,7 +509,7 @@
             payload.schedule_interval_minutes = parseInt(el('s-interval').value, 10);
         }
 
-        var c = state[state.tab];
+        var c = cfg();
         Object.keys(payload).forEach(function (k) { c[k] = payload[k]; });
 
         if (state.demo) return sim('jadwal tersimpan.');
