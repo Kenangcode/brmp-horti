@@ -308,11 +308,11 @@
                         </label>
                         <div class="mt-2.5 grid grid-cols-3 gap-2">
                             <button type="button" onclick="Wizard.dose('A')"
-                                class="px-3 py-2 rounded-lg bg-brandBg text-brandText text-xs font-semibold">Pompa A</button>
+                                class="px-3 py-2 rounded-lg bg-brandGreen text-white text-xs font-semibold hover:bg-brandGreen/90 transition">Pompa A</button>
                             <button type="button" onclick="Wizard.dose('B')"
-                                class="px-3 py-2 rounded-lg bg-brandBg text-brandText text-xs font-semibold">Pompa B</button>
+                                class="px-3 py-2 rounded-lg bg-brandGreen text-white text-xs font-semibold hover:bg-brandGreen/90 transition">Pompa B</button>
                             <button type="button" onclick="Wizard.dose('AB')"
-                                class="px-3 py-2 rounded-lg bg-brandBg text-brandText text-xs font-semibold">A + B</button>
+                                class="px-3 py-2 rounded-lg bg-brandGreen text-white text-xs font-semibold hover:bg-brandGreen/90 transition">A + B</button>
                         </div>
                     </div>
 
