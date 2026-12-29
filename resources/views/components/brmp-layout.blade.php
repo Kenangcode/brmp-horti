@@ -102,8 +102,16 @@
             <!-- Kanan: Notif & Status -->
             <div class="flex items-center gap-3 md:gap-5">
                 <div class="hidden sm:flex items-center gap-2 bg-brandBg border border-brandBorder px-3 py-1 rounded-full text-xs font-semibold">
-                    <div id="sensor-indicator" class="w-2.5 h-2.5 rounded-full bg-gray-400"></div>
-                    <span id="sensor-status" class="text-brandText">Status sensor: -</span>
+                    <span class="flex items-center gap-1.5" title="Hidroponik DFT">
+                        <span id="dot-hydro" class="w-2.5 h-2.5 rounded-full bg-gray-400"></span>
+                        <span class="text-brandMuted">Hidro</span>
+                    </span>
+                    <span class="w-px h-3 bg-brandBorder"></span>
+                    <span class="flex items-center gap-1.5" title="Irigasi Tetes Cocopeat">
+                        <span id="dot-coco" class="w-2.5 h-2.5 rounded-full bg-gray-400"></span>
+                        <span class="text-brandMuted">Coco</span>
+                    </span>
+                    <span id="sensor-status" class="text-brandText hidden md:inline">memuat…</span>
                 </div>
                 <button type="button" disabled title="Fitur notifikasi belum tersedia" aria-label="Notifikasi (belum tersedia)"
                     class="text-brandMuted/50 relative transition hidden sm:block cursor-not-allowed opacity-60">
@@ -178,5 +186,6 @@
         }
     </script>
     {{ $scripts ?? '' }}
+    <script src="{{ asset('js/device-status.js') }}"></script>
 </body>
 </html>

@@ -52,6 +52,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
         return view('control-wizard', $controlData());
     })->name('control');
 
+    // Status online tiap perangkat untuk indikator di top bar.
+    Route::get('/status/devices', function () {
+        $since = now()->subMinutes(2);
+        $result = [];
+
+        foreach (['hidroponik', 'cocopeat'] as $type) {
+            $latest = SensorData::where('type', $type)->latest()->first();
+            $result[$type] = [
+                'online' => $latest !== null && $latest->created_at->greaterThan($since),
+                'last_at' => $latest?->created_at?->toIso8601String(),
+            ];
+        }
+
+        return response()->json($result);
+    })->name('status.devices');
+
     // URL lama dialihkan ke wizard agar bookmark lama tetap berfungsi.
     Route::get('/control/advanced', function () {
         return redirect()->route('control');
