@@ -338,7 +338,7 @@ class HydroponicTest extends TestCase
             ->assertOk()
             ->assertSee('Varietas')
             ->assertSee('Pakcoy')
-            ->assertSee('Simpan Varietas')
+            ->assertSee('Nyalakan Alat')
             ->assertSee('data-plant', false);
     }
 
@@ -497,7 +497,7 @@ class HydroponicTest extends TestCase
         $this->actingAs(User::factory()->create())
             ->get(route('control'))
             ->assertOk()
-            // Stepper 4 langkah menggantikan sub-tab Mode Otomatis / Kontrol Manual.
+            // Stepper 3 langkah menggantikan sub-tab Mode Otomatis / Kontrol Manual.
             ->assertSee('stepper', false)
             ->assertSee('Langkah 1', false)
             ->assertSee('Irigasi Tetes Cocopeat')
@@ -507,7 +507,6 @@ class HydroponicTest extends TestCase
             ->assertSee('id="plant-grid"', false)
             // Isi tiap langkah memakai panel wizard, bukan sub-tab.
             ->assertSee('id="panel-3"', false)
-            ->assertSee('id="panel-4"', false)
             ->assertSee('Simpan Parameter')
             ->assertSee('Simpan Jadwal');
     }

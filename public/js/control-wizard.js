@@ -1,5 +1,6 @@
 /**
- * Wizard Pusat Kontrol — 4 langkah: Alat -> Tanaman -> Parameter -> Aktuator.
+ * Wizard Pusat Kontrol — 3 langkah: Nyalakan Alat -> Parameter -> Aktuator.
+ * Langkah 1 sekaligus memilih varietas tanaman (satu request: varietas + sesi aktif).
  * Vanilla JS agar tidak bergantung pada urutan inisialisasi Alpine.
  */
 (function () {
@@ -9,10 +10,9 @@
     var R = init.routes || {};
 
     var STEPS = [
-        { n: 1, label: 'Alat' },
-        { n: 2, label: 'Tanaman' },
-        { n: 3, label: 'Parameter' },
-        { n: 4, label: 'Aktuator' },
+        { n: 1, label: 'Nyalakan Alat' },
+        { n: 2, label: 'Parameter' },
+        { n: 3, label: 'Aktuator' },
     ];
 
     var state = {
@@ -49,7 +49,7 @@
 
     function maxStep() {
         // Semua langkah selalu terbuka: pengguna bebas melompat ke tahap mana pun.
-        return 4;
+        return 3;
     }
 
     function toast(msg) {
@@ -136,11 +136,11 @@
     }
 
     function renderPanels() {
-        [1, 2, 3, 4].forEach(function (n) {
+        [1, 2, 3].forEach(function (n) {
             var p = el('panel-' + n);
             if (p) p.classList.toggle('hidden', n !== state.step);
         });
-        if (state.step === 3) fillParamsForms();
+        if (state.step === 2) fillParamsForms();
     }
 
     function renderStep1() {
@@ -179,17 +179,21 @@
         }
 
         var start = el('btn-session');
-        start.textContent = c.started ? 'Lanjutkan Sesi Kontrol' : 'Aktifkan Sesi Kontrol';
-        start.disabled = !online;
-        start.classList.toggle('opacity-50', !online);
-        start.classList.toggle('cursor-not-allowed', !online);
+        var canStart = !!c.plant && online;
+        start.textContent = c.started ? 'Nyalakan Kembali' : 'Nyalakan Alat';
+        start.disabled = !canStart || running;
+        start.classList.toggle('opacity-50', !canStart || running);
+        start.classList.toggle('cursor-not-allowed', !canStart || running);
+        start.classList.toggle('hidden', running);
 
         var hint = el('session-hint');
         if (hint) {
-            hint.classList.toggle('hidden', running);
-            hint.textContent = !c.plant
-                ? 'Belum ada varietas dipilih — buka Langkah 2, lalu aktifkan sesi kontrol.'
-                : 'Tekan Aktifkan Sesi Kontrol untuk memulai.';
+            var message = 'Pilih tanaman lalu tekan Nyalakan Alat.';
+            if (!online) message = 'Perangkat offline — sambungkan ESP32 ke WiFi hotspot dulu.';
+            else if (!c.plant) message = 'Belum ada varietas dipilih. Klik salah satu kartu tanaman di atas.';
+            else if (running) message = 'Mode dapat diubah kapan saja; parameter & aktuator ada di langkah berikutnya.';
+            else message = 'Siap dinyalakan: ' + plantLabel() + ' • mode ' + (c.mode === 'auto' ? 'Otomatis' : 'Manual') + '.';
+            hint.textContent = message;
         }
         el('btn-stop').classList.toggle('hidden', !running);
         el('btn-harvest').classList.toggle('hidden', !c.started);
@@ -202,8 +206,8 @@
     }
 
 
-    function renderStep2() {
-        el('st-plant-2').textContent = plantLabel();
+    /** Kartu varietas berada di langkah 1 (satu paket dengan tombol Nyalakan Alat). */
+    function renderPlantCards() {
         document.querySelectorAll('.plant-card').forEach(function (card) {
             var on = card.getAttribute('data-plant') === cfg().plant;
             card.className = 'plant-card relative text-left rounded-xl p-3 transition ' +
@@ -213,7 +217,7 @@
         });
     }
 
-    function renderStep4() {
+    function renderActuator() {
         var c = cfg();
         el('schedule-title').textContent = isHydro() ? 'Jadwal dosing AB Mix' : 'Jadwal penyiraman otomatis';
         el('manual-valve').classList.toggle('hidden', isHydro());
@@ -293,7 +297,7 @@
         el('btn-prev').classList.toggle('opacity-40', state.step === 1);
 
         var next = el('btn-next');
-        next.textContent = state.step === 4 ? 'Selesai' : 'Lanjut →';
+        next.textContent = state.step === 3 ? 'Selesai' : 'Lanjut →';
         next.disabled = false;
         next.classList.remove('opacity-50');
     }
@@ -326,8 +330,8 @@
         renderStepper();
         renderPanels();
         renderStep1();
-        renderStep2();
-        renderStep4();
+        renderPlantCards();
+        renderActuator();
         renderFooter();
     }
 
@@ -391,8 +395,8 @@
             return;
         }
         state.step = n;
-        if (n === 3) fillParamsForms();
-        if (n === 4) fillScheduleForms();
+        if (n === 2) fillParamsForms();
+        if (n === 3) fillScheduleForms();
         render();
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -401,14 +405,13 @@
 
     function next() {
         var c = cfg();
-        if (state.step === 1) { goTo(c.plant ? 2 : 2); return; }
-        if (state.step === 2) {
-            if (!c.plant) { toast('Pilih salah satu varietas.'); return; }
-            savePlant(c.plant).then(function () { goTo(3); });
+        if (state.step === 1) {
+            if (!c.running && !c.plant) { toast('Pilih tanaman dulu untuk menyalakan alat.'); return; }
+            goTo(2);
             return;
         }
-        if (state.step === 3) {
-            saveParams().then(function (ok) { if (ok) goTo(4); });
+        if (state.step === 2) {
+            saveParams().then(function (ok) { if (ok) goTo(3); });
             return;
         }
         toast('Selesai — pengaturan tersimpan pada perangkat.');
@@ -416,24 +419,33 @@
 
     function startSession() {
         var c = cfg();
-        // Server mewajibkan varietas tanaman sudah dipilih sebelum sesi pertama.
         if (!c.plant) {
-            goTo(2);
-            toast('Pilih varietas tanaman dulu, lalu tekan Aktifkan Sesi Kontrol.');
+            toast('Pilih varietas tanaman dulu — klik salah satu kartu di atas.');
             return Promise.resolve(false);
         }
+
         if (state.demo) {
-            cfg().running = true;
-            cfg().started = true;
-            return sim('sesi kontrol diaktifkan.');
-        }
-        return post(settingsUrl(), { is_running: true }).then(function (data) {
-            var s = data.setting || {};
-            var c = cfg();
             c.running = true;
             c.started = true;
-            c.mode = s.mode || c.mode;
-            toast('Sesi kontrol diaktifkan.');
+            return sim('alat dinyalakan untuk ' + plantLabel() + '.');
+        }
+
+        // Satu request: varietas + sesi aktif + mode. Server mereset started_at dari sini,
+        // jadi tidak ada lagi pesan "pilih tanaman dulu" setelah varietas disimpan.
+        var payload = {
+            is_running: true,
+            mode: c.mode || 'auto',
+        };
+        payload[isHydro() ? 'plant_type' : 'plant_variety'] = c.plant;
+
+        return post(settingsUrl(), payload).then(function (data) {
+            var s = data.setting || {};
+            c.running = true;
+            c.started = true;
+            c.mode = s.mode || payload.mode;
+            c.plant = (isHydro() ? s.plant_type : s.plant_variety) || c.plant;
+            if (s.schedule_summary) c.schedule_summary = s.schedule_summary;
+            toast('Alat dinyalakan: ' + plantLabel() + ' • mode ' + (c.mode === 'auto' ? 'Otomatis' : 'Manual') + '.');
             render();
             return true;
         }).catch(function (e) { toast(e.message); return false; });
@@ -486,32 +498,6 @@
         applyPreset(slug);
         fillParamsForms();
         render();
-    }
-
-    function savePlant(slug) {
-        if (state.demo) {
-            cfg().plant = slug;
-            return sim('varietas tersimpan.');
-        }
-        var payload = isHydro() ? { plant_type: slug } : { plant_variety: slug };
-        return post(settingsUrl(), payload).then(function (data) {
-            if (data.setting) {
-                cfg().plant = (isHydro() ? data.setting.plant_type : data.setting.plant_variety) || slug;
-            }
-            toast('Varietas tanaman tersimpan.');
-            render();
-            return true;
-        }).catch(function (e) { toast(e.message); return false; });
-    }
-
-    function savePlantCurrent() {
-        if (!cfg().plant) { toast('Pilih varietas dulu.'); return Promise.resolve(false); }
-        return savePlant(cfg().plant).then(function (ok) {
-            if (!ok) return false;
-            // Langsung aktifkan sesi agar alat tidak berhenti di status "Belum Dinyalakan".
-            if (cfg().running) return true;
-            return startSession();
-        });
     }
 
     /** Catat panen: mengakhiri sesi tanam dan menghentikan alat. */
@@ -656,7 +642,6 @@
         stopSession: stopSession,
         setMode: setMode,
         selectPlant: selectPlant,
-        savePlantCurrent: savePlantCurrent,
         harvest: harvest,
         saveParams: saveParams,
         saveSchedule: saveSchedule,
@@ -671,9 +656,9 @@
     };
 
     document.addEventListener('DOMContentLoaded', function () {
-        // Deep-link dari lonceng: /control?step=4 langsung membuka langkah tersebut.
+        // Deep-link dari lonceng: /control?step=3 langsung membuka langkah tersebut.
         var requested = parseInt(new URLSearchParams(window.location.search).get('step') || '', 10);
-        if (requested >= 1 && requested <= 4) state.step = requested;
+        if (requested >= 1 && requested <= 3) state.step = requested;
 
         fillScheduleForms();
         render();

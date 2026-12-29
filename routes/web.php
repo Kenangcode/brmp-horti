@@ -105,7 +105,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 'level' => 'warning',
                 'title' => 'Tandon belum diaduk',
                 'message' => 'Nutrisi baru masuk. Aduk lalu tekan "Pengadukan Selesai".',
-                'url' => $controlUrl.'?step=4',
+                'url' => $controlUrl.'?step=3',
             ];
         }
 
@@ -115,7 +115,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 'level' => 'warning',
                 'title' => 'Toren belum diaduk',
                 'message' => 'Nutrisi baru masuk. Aduk lalu tekan "Pengadukan Selesai".',
-                'url' => $controlUrl.'?step=4',
+                'url' => $controlUrl.'?step=3',
             ];
         }
 
@@ -131,7 +131,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 'title' => $rows->count().' perintah dosing tertunda',
                 'message' => 'Perangkat '.($media === 'cocopeat' ? 'cocopeat' : 'hidroponik')
                     .' belum mengambil perintah. Cek koneksi alat.',
-                'url' => $controlUrl.'?step=4',
+                'url' => $controlUrl.'?step=3',
             ];
         }
 

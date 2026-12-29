@@ -135,16 +135,37 @@
                 <p class="mt-1.5"><strong class="text-brandText">Hentikan Alat</strong> hanya berhenti sementara tanpa panen. <strong class="text-brandText">Catat Panen</strong> mereset sesi tanam.</p>
             </div>
 
-            <div class="mt-4 space-y-2.5">
-                <button type="button" id="btn-session" onclick="Wizard.startSession()"
-                    class="w-full flex items-center justify-center min-h-10 px-3 py-2 text-xs font-semibold rounded-lg bg-brandGreen text-white hover:bg-brandGreen/90 transition">Aktifkan Sesi Kontrol</button>
-                <p id="session-hint" class="text-[10px] text-brandMuted text-center">Pilih varietas di Langkah 2, lalu aktifkan sesi kontrol.</p>
-                <div class="flex gap-2">
+            <div class="mt-4">
+                <div class="flex items-baseline justify-between gap-2">
+                    <p class="text-[10px] uppercase tracking-wider font-bold text-brandMuted">1. Pilih tanaman</p>
+                    <p class="text-[10px] text-brandMuted">Varietas mengisi setpoint &amp; histeresis.</p>
+                </div>
+                <div class="mt-2 grid grid-cols-2 sm:grid-cols-3 gap-2.5" id="plant-grid">
+                    @foreach ($plants as $slug => $plant)
+                        <button type="button" data-plant="{{ $slug }}" onclick="Wizard.selectPlant('{{ $slug }}')"
+                            class="plant-card relative text-left rounded-xl p-3 bg-brandBg/60 border border-transparent transition">
+                            <span class="check-badge absolute top-2 right-2 hidden w-4 h-4 rounded-full bg-brandGreen text-white grid place-items-center text-[9px]">✓</span>
+                            <p class="text-xs font-semibold text-brandText pr-5">{{ $plant['label'] }}</p>
+                            <p class="text-[10px] text-brandMuted mt-0.5">Target {{ $plant['setpoint_ppm'] ?? '—' }} ppm</p>
+                        </button>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="mt-4">
+                <p class="text-[10px] uppercase tracking-wider font-bold text-brandMuted">2. Pilih mode</p>
+                <div class="mt-1.5 flex gap-2">
                     <button type="button" data-mode="auto" onclick="Wizard.setMode('auto')"
                         class="flex-1 py-1.5 text-xs font-semibold rounded-lg border transition">Otomatis</button>
                     <button type="button" data-mode="manual" onclick="Wizard.setMode('manual')"
                         class="flex-1 py-1.5 text-xs font-semibold rounded-lg border transition">Manual</button>
                 </div>
+            </div>
+
+            <div class="mt-4 space-y-2.5">
+                <button type="button" id="btn-session" onclick="Wizard.startSession()"
+                    class="w-full flex items-center justify-center min-h-10 px-3 py-2 text-xs font-semibold rounded-lg bg-brandGreen text-white hover:bg-brandGreen/90 transition">Nyalakan Alat</button>
+                <p id="session-hint" class="text-[10px] text-brandMuted text-center">Pilih tanaman lalu tekan Nyalakan Alat.</p>
                 <button type="button" id="btn-harvest" onclick="Wizard.harvest()"
                     class="w-full flex items-center justify-center min-h-9 px-3 py-1.5 text-xs font-semibold rounded-lg border border-amber-200 text-amber-700 bg-amber-50 hover:bg-amber-100 transition">Catat Panen</button>
                 <button type="button" id="btn-stop" onclick="Wizard.stopSession()"
@@ -152,39 +173,8 @@
             </div>
         </section>
 
-        <!-- ===== Langkah 2: Tanaman ===== -->
+        <!-- ===== Langkah 2: Parameter ===== -->
         <section id="panel-2" class="modern-card p-5 sm:p-6 hidden">
-            <div class="mb-4">
-                <h3 class="font-semibold text-sm text-brandText">Tanaman</h3>
-                <p class="text-[11px] text-brandMuted mt-0.5">Varietas menentukan rekomendasi ppm, kelembapan, dan suhu.</p>
-            </div>
-
-            <div class="px-3.5 py-3 bg-brandBg rounded-xl border border-brandBorder">
-                <p class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Varietas Aktif</p>
-                <p id="st-plant-2" class="text-xs font-bold text-brandGreen mt-0.5">—</p>
-            </div>
-
-            <div class="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5" id="plant-grid">
-                @foreach ($plants as $slug => $plant)
-                    <button type="button" data-plant="{{ $slug }}" onclick="Wizard.selectPlant('{{ $slug }}')"
-                        class="plant-card relative text-left rounded-xl p-3 bg-brandBg/60 border border-transparent transition">
-                        <span class="check-badge absolute top-2 right-2 hidden w-4 h-4 rounded-full bg-brandGreen text-white grid place-items-center text-[9px]">✓</span>
-                        <p class="text-xs font-semibold text-brandText pr-5">{{ $plant['label'] }}</p>
-                        <p class="text-[10px] text-brandMuted mt-0.5">Target {{ $plant['setpoint_ppm'] ?? '—' }} ppm</p>
-                    </button>
-                @endforeach
-            </div>
-
-            <div class="mt-4 rounded-xl border border-brandBorder bg-gray-50 px-3.5 py-3 text-[11px] leading-relaxed text-brandMuted">
-                Memilih varietas otomatis mengisi setpoint &amp; histeresis pada langkah Parameter.
-            </div>
-
-            <button type="button" onclick="Wizard.savePlantCurrent()"
-                class="mt-4 w-full flex items-center justify-center min-h-10 px-3 py-2 text-xs font-semibold rounded-lg bg-brandGreen text-white hover:bg-brandGreen/90 transition">Simpan Varietas</button>
-        </section>
-
-        <!-- ===== Langkah 3: Parameter ===== -->
-        <section id="panel-3" class="modern-card p-5 sm:p-6 hidden">
             <div class="mb-4">
                 <h3 class="font-semibold text-sm text-brandText">Parameter Otomatis</h3>
                 <p class="text-[11px] text-brandMuted mt-0.5">Nilai ini dipakai ESP32 untuk memutuskan kapan pompa dijalankan.</p>
@@ -235,8 +225,8 @@
                 class="mt-5 w-full flex items-center justify-center min-h-10 px-3 py-2 text-xs font-semibold rounded-lg bg-brandGreen text-white hover:bg-brandGreen/90 transition">Simpan Parameter</button>
         </section>
 
-        <!-- ===== Langkah 4: Aktuator ===== -->
-        <section id="panel-4" class="hidden">
+        <!-- ===== Langkah 3: Aktuator ===== -->
+        <section id="panel-3" class="hidden">
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <!-- Kiri: penjadwalan otomatis -->
                 <div class="modern-card p-5 sm:p-6">

@@ -27,8 +27,7 @@ class CocopeatControlTest extends TestCase
             ->assertSee('Parameter Otomatis')
             ->assertSee('Buka Irigasi Manual')
             ->assertSee('Status Alat')
-            ->assertSee('Aktifkan Sesi Kontrol')
-            ->assertDontSee('>Nyalakan Alat<', false)
+            ->assertSee('Nyalakan Alat')
             ->assertDontSee('Panel kontrol Media Cocopeat aktif');
     }
 
