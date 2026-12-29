@@ -22,30 +22,29 @@
 
     <!-- Notifikasi feedback ditampilkan via pop up ringan (SweetAlert2) -->
 
-    <div x-data="{ tab: 'hidroponik', hydroTab: 'auto', cocoTab: 'auto', autoOpen: false, savingAuto: false, started: {{ $setting->started_at ? 'true' : 'false' }}, running: {{ $setting->is_running ? 'true' : 'false' }}, cocoOpen: false, savingCoco: false, cocoStarted: {{ $cocopeat->started_at ? 'true' : 'false' }}, cocoRunning: {{ $cocopeat->is_running ? 'true' : 'false' }} }"
+    <div x-data="{ tab: 'hidroponik', step: 1, hydroTab: 'auto', cocoTab: 'auto', autoOpen: false, savingAuto: false, started: {{ $setting->started_at ? 'true' : 'false' }}, running: {{ $setting->is_running ? 'true' : 'false' }}, cocoOpen: false, savingCoco: false, cocoStarted: {{ $cocopeat->started_at ? 'true' : 'false' }}, cocoRunning: {{ $cocopeat->is_running ? 'true' : 'false' }} }"
         @hydro-state.window="running = $event.detail.running"
         @hydro-started.window="started = $event.detail.started"
         @coco-state.window="cocoRunning = $event.detail.running"
         @coco-started.window="cocoStarted = $event.detail.started"
-        @flow-open-auto.window="hydroTab = 'auto'; autoOpen = true"
-        @flow-open-coco.window="cocoTab = 'auto'; cocoOpen = true"
-        @flow-open-param.window="hydroTab = 'auto'; cocoTab = 'auto'">
+        @flow-step.window="step = $event.detail.step">
         <!-- Pemilih Tab -->
         <div class="flex p-1 bg-gray-200/50 rounded-xl border border-gray-200 max-w-fit mb-4">
-            <button @click="tab = 'hidroponik'"
+            <button @click="tab = 'hidroponik'; step = 1"
                 :class="tab === 'hidroponik' ? 'bg-white shadow-sm text-brandGreen font-semibold' : 'text-brandMuted hover:text-brandText'"
                 class="px-4 py-1.5 rounded-lg text-xs transition-all duration-200">
                 Hidroponik
             </button>
-            <button @click="tab = 'cocopeat'"
+            <button @click="tab = 'cocopeat'; step = 1"
                 :class="tab === 'cocopeat' ? 'bg-white shadow-sm text-brandGreen font-semibold' : 'text-brandMuted hover:text-brandText'"
                 class="px-4 py-1.5 rounded-lg text-xs transition-all duration-200">
-                Media Cocopeat
+                Irigasi Tetes Cocopeat
             </button>
         </div>
 
         <!-- Alur kerja bertahap: stepper + banner "Sekarang" -->
         <input type="hidden" id="active-tab" :value="tab">
+        <input type="hidden" id="active-step" :value="step">
         <div class="modern-card p-3 sm:p-4 mb-4">
             <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1" id="flow-steps"></div>
             <div class="mt-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
@@ -55,29 +54,24 @@
                         Memuat alur kerja...
                     </p>
                 </div>
-                <button type="button" id="flow-banner-btn" onclick="flowGoActive()"
-                    class="interactive-btn shrink-0 px-3 py-1.5 bg-brandGreen text-white text-[11px] font-semibold rounded-lg">
-                    Lanjut
-                </button>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="flowPrev()"
+                        class="interactive-btn px-2.5 py-1.5 border border-brandBorder text-brandMuted text-[11px] font-semibold rounded-lg">
+                        Kembali
+                    </button>
+                    <button type="button" id="flow-banner-btn" onclick="flowGoActive()"
+                        class="interactive-btn px-3 py-1.5 bg-brandGreen text-white text-[11px] font-semibold rounded-lg">
+                        Lanjut
+                    </button>
+                </div>
             </div>
         </div>
 
         <!-- TAB: HIDROPONIK (Dosing Pump) -->
         <div x-show="tab === 'hidroponik'" class="grid grid-cols-1 xl:grid-cols-12 gap-4 xl:gap-5 items-start">
 
-            {{-- Sub-tab: Mode Otomatis / Kontrol Manual --}}
-            <div class="xl:col-span-12 flex flex-wrap items-center gap-2">
-                <div class="inline-flex p-0.5 rounded-xl bg-brandBg border border-brandBorder">
-                    <button type="button" @click="hydroTab = 'auto'"
-                        :class="hydroTab === 'auto' ? 'bg-brandGreen text-white shadow-sm' : 'text-brandMuted hover:text-brandText'"
-                        class="px-3 py-1.5 rounded-lg text-[11px] font-semibold transition">Mode Otomatis</button>
-                    <button type="button" @click="hydroTab = 'manual'"
-                        :class="hydroTab === 'manual' ? 'bg-brandGreen text-white shadow-sm' : 'text-brandMuted hover:text-brandText'"
-                        class="px-3 py-1.5 rounded-lg text-[11px] font-semibold transition">Kontrol Manual</button>
-                </div>
-            </div>
             <!-- Mode Operasi -->
-            <div id="step-hydro-alat" class="modern-card p-5 sm:p-6 xl:col-span-7 flex flex-col">
+            <div id="step-hydro-alat" x-show="step === 1" class="modern-card p-5 sm:p-6 xl:col-span-12 flex flex-col">
                 <div class="mb-4">
                     <div class="min-w-0">
                         <h3 class="font-semibold text-sm text-brandText">Mode Operasi</h3>
@@ -136,11 +130,37 @@
                 </div>
             </div>
 
+            <!-- LANGKAH 2: Tanaman -->
+            <div id="step-hydro-tanaman" x-show="step === 2" x-cloak class="modern-card p-5 sm:p-6 xl:col-span-12">
+                <div class="mb-4">
+                    <h3 class="font-semibold text-sm text-brandText">Pilih Tanaman</h3>
+                    <p class="text-[11px] text-brandMuted mt-0.5">Varietas menentukan preset ppm, pH, dan durasi dosing.</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="sm:col-span-2">
+                        <label for="hydro-plant-select" class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Varietas</label>
+                        <select id="hydro-plant-select"
+                            class="mt-1 w-full px-3 py-2 bg-brandBg border border-brandBorder rounded-xl text-xs text-brandText focus:outline-none focus:border-brandGreen">
+                            @foreach ($autoPlants as $slug => $plant)
+                                <option value="{{ $slug }}" @selected($slug === $setting->plant_type)>{{ $plant['label'] }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="flex items-end">
+                        <button type="button" onclick="saveHydroPlant()"
+                            class="w-full px-3 py-2 bg-brandGreen text-white text-xs font-semibold rounded-xl">Simpan Tanaman</button>
+                    </div>
+                </div>
+                <p class="text-[11px] text-brandMuted mt-3">Tanaman aktif:
+                    <span id="hydro-plant-active" class="font-semibold text-brandText">{{ $setting->plantLabel() }}</span>
+                </p>
+            </div>
+
             <!-- Kolom kanan: aksi manual dan parameter -->
-            <div class="flex flex-col gap-4 xl:col-span-5">
+            <div x-show="step === 3 || step === 4" x-cloak class="flex flex-col gap-4 xl:col-span-12">
 
                 <!-- Konfirmasi Pengadukan Manual (nutrisi diaduk oleh petugas) -->
-                <div id="card-hydro-mixing" class="modern-card p-5 sm:p-6 transition-all duration-300">
+                <div id="card-hydro-mixing" x-show="step === 4" x-cloak class="modern-card p-5 sm:p-6 transition-all duration-300">
                     <div class="flex items-start justify-between gap-3">
                         <div class="min-w-0">
                             <h3 class="font-semibold text-sm text-brandText">Pengadukan Tandon</h3>
@@ -156,7 +176,7 @@
                 </div>
 
                 <!-- Dosing Manual -->
-                <div id="card-hydro-dose" x-show="hydroTab === 'manual'" x-cloak
+                <div id="card-hydro-dose" x-show="step === 4" x-cloak
                     class="modern-card p-5 sm:p-7 flex flex-col opacity-50 transition-all duration-300">
                     <div class="mb-4">
                         <div class="min-w-0">
@@ -195,7 +215,7 @@
                 </div>
 
                 <!-- Parameter Closed-Loop -->
-                <div id="card-hydro-params" x-show="hydroTab === 'auto'" class="modern-card p-5 sm:p-6 transition-all duration-300">
+                <div id="card-hydro-params" x-show="step === 3" x-cloak class="modern-card p-5 sm:p-6 transition-all duration-300">
                     <div class="mb-4">
                         <div class="min-w-0">
                             <h3 class="font-semibold text-sm text-brandText">Setting Parameter</h3>
@@ -223,7 +243,7 @@
 
             <!-- Jadwal Dosing AB Mix (dapat diubah kapan saja) -->
             @php($hydroSchInterval = $setting->scheduleIntervalForForm())
-            <div id="card-hydro-schedule" x-show="hydroTab === 'auto'" class="modern-card p-5 sm:p-6 xl:col-span-12">
+            <div id="card-hydro-schedule" x-show="step === 4" x-cloak class="modern-card p-5 sm:p-6 xl:col-span-12">
                 <div class="flex items-start justify-between gap-3 mb-4">
                     <div class="flex items-start gap-3">
                         <div class="w-10 h-10 rounded-xl bg-emerald-50 text-brandGreen border border-emerald-100 flex items-center justify-center shrink-0">
@@ -635,20 +655,8 @@
         <!-- TAB: COCOPEAT (kontrol irigasi) -->
         <div x-show="tab === 'cocopeat'" x-cloak class="grid grid-cols-1 xl:grid-cols-12 gap-4 xl:gap-5 items-start">
 
-            {{-- Sub-tab: Mode Otomatis / Kontrol Manual --}}
-            <div class="xl:col-span-12 flex flex-wrap items-center gap-2">
-                <div class="inline-flex p-0.5 rounded-xl bg-brandBg border border-brandBorder">
-                    <button type="button" @click="cocoTab = 'auto'"
-                        :class="cocoTab === 'auto' ? 'bg-brandGreen text-white shadow-sm' : 'text-brandMuted hover:text-brandText'"
-                        class="px-3 py-1.5 rounded-lg text-[11px] font-semibold transition">Mode Otomatis</button>
-                    <button type="button" @click="cocoTab = 'manual'"
-                        :class="cocoTab === 'manual' ? 'bg-brandGreen text-white shadow-sm' : 'text-brandMuted hover:text-brandText'"
-                        class="px-3 py-1.5 rounded-lg text-[11px] font-semibold transition">Kontrol Manual</button>
-                </div>
-            </div>
-
             <!-- Mode Operasi -->
-            <div id="step-coco-alat" class="modern-card p-5 sm:p-6 xl:col-span-7 flex flex-col">
+            <div id="step-coco-alat" x-show="step === 1" class="modern-card p-5 sm:p-6 xl:col-span-12 flex flex-col">
                 <div class="mb-4">
                     <div class="min-w-0">
                         <h3 class="font-semibold text-sm text-brandText">Mode Operasi</h3>
@@ -711,11 +719,37 @@
                 </div>
             </div>
 
+            <!-- LANGKAH 2: Tanaman -->
+            <div id="step-coco-tanaman" x-show="step === 2" x-cloak class="modern-card p-5 sm:p-6 xl:col-span-12">
+                <div class="mb-4">
+                    <h3 class="font-semibold text-sm text-brandText">Pilih Tanaman</h3>
+                    <p class="text-[11px] text-brandMuted mt-0.5">Varietas menentukan preset ppm, kelembapan, dan suhu media.</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="sm:col-span-2">
+                        <label for="coco-plant-pick" class="text-[10px] uppercase font-bold tracking-wider text-brandMuted">Varietas</label>
+                        <select id="coco-plant-pick"
+                            class="mt-1 w-full px-3 py-2 bg-brandBg border border-brandBorder rounded-xl text-xs text-brandText focus:outline-none focus:border-brandGreen">
+                            @foreach ($cocoPlants as $slug => $plant)
+                                <option value="{{ $slug }}" @selected($slug === $cocopeat->plant_variety)>{{ $plant['label'] }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="flex items-end">
+                        <button type="button" onclick="saveCocoPlant()"
+                            class="w-full px-3 py-2 bg-brandGreen text-white text-xs font-semibold rounded-xl">Simpan Tanaman</button>
+                    </div>
+                </div>
+                <p class="text-[11px] text-brandMuted mt-3">Tanaman aktif:
+                    <span id="coco-plant-active" class="font-semibold text-brandText">{{ $cocopeat->plantLabel() }}</span>
+                </p>
+            </div>
+
             <!-- Kolom kanan: aksi manual dan threshold -->
-            <div class="flex flex-col gap-4 xl:col-span-5">
+            <div x-show="step === 3 || step === 4" x-cloak class="flex flex-col gap-4 xl:col-span-12">
 
                 <!-- Konfirmasi Pengadukan Manual (nutrisi diaduk oleh petugas) -->
-                <div id="card-coco-mixing" class="modern-card p-5 sm:p-6 transition-all duration-300">
+                <div id="card-coco-mixing" x-show="step === 4" x-cloak class="modern-card p-5 sm:p-6 transition-all duration-300">
                     <div class="flex items-start justify-between gap-3">
                         <div class="min-w-0">
                             <h3 class="font-semibold text-sm text-brandText">Pengadukan Toren</h3>
@@ -732,7 +766,7 @@
 
 
                 <!-- Buka / Tutup Irigasi Manual -->
-                <div id="card-coco-pump" x-show="cocoTab === 'manual'" x-cloak
+                <div id="card-coco-pump" x-show="step === 4" x-cloak
                     class="modern-card p-5 sm:p-7 flex flex-col opacity-50 transition-all duration-300">
                     <div class="mb-4">
                         <div class="min-w-0">
@@ -752,7 +786,7 @@
                 </div>
 
                 <!-- Dosing Nutrisi Manual (pompa A/B ke toren) -->
-                <div id="card-coco-dose" x-show="cocoTab === 'manual'" x-cloak
+                <div id="card-coco-dose" x-show="step === 4" x-cloak
                     class="modern-card p-5 sm:p-7 flex flex-col opacity-50 transition-all duration-300">
                     <div class="mb-4">
                         <div class="min-w-0">
@@ -791,7 +825,7 @@
                 </div>
 
                 <!-- Nutrisi Toren: parameter closed-loop TDS -->
-                <div id="card-coco-nutrisi" x-show="cocoTab === 'auto'" class="modern-card p-5 sm:p-6 transition-all duration-300 opacity-50">
+                <div id="card-coco-nutrisi" x-show="step === 3" x-cloak class="modern-card p-5 sm:p-6 transition-all duration-300 opacity-50">
                     <div class="mb-4">
                         <div class="min-w-0">
                             <h3 class="font-semibold text-sm text-brandText">Nutrisi Toren</h3>
@@ -823,7 +857,7 @@
                 </div>
 
                 <!-- Parameter Otomatis (Threshold) -->
-                <div id="card-coco-threshold" x-show="cocoTab === 'auto'" class="modern-card p-5 sm:p-6 transition-all duration-300">
+                <div id="card-coco-threshold" x-show="step === 3" x-cloak class="modern-card p-5 sm:p-6 transition-all duration-300">
                     <div class="mb-4">
                         <div class="min-w-0">
                             <h3 class="font-semibold text-sm text-brandText">Parameter Otomatis</h3>
@@ -851,7 +885,7 @@
 
             <!-- Jadwal Penyiraman Otomatis -->
             @php($cocoInterval = $cocopeat->scheduleIntervalForForm())
-            <div id="card-coco-schedule" x-show="cocoTab === 'auto'" class="modern-card p-5 sm:p-6 xl:col-span-12">
+            <div id="card-coco-schedule" x-show="step === 4" x-cloak class="modern-card p-5 sm:p-6 xl:col-span-12">
                 <div class="flex items-start justify-between gap-3 mb-4">
                     <div class="flex items-start gap-3">
                         <div>
@@ -1467,6 +1501,7 @@
                     tabKey,
                     coco,
                     running: !!cfg.running,
+                    online: !!cfg.online,
                     plantKey: cfg.plant || '',
                     plantLabel: (cfg.plants && cfg.plants[cfg.plant] && cfg.plants[cfg.plant].label) || '-',
                     mixing: !!(cfg.mixing && cfg.mixing.required),
@@ -1483,19 +1518,28 @@
                 const done = { 1: d.running, 2: !!d.plantKey, 3: d.paramSaved, 4: d.running && d.paramSaved };
                 flowActiveStep = !done[1] ? 1 : (!done[2] ? 2 : (!done[3] ? 3 : 4));
 
+                const stepInput = document.getElementById('active-step');
+                const currentStep = parseInt((stepInput && stepInput.value) || '1', 10) || 1;
+
                 wrap.innerHTML = FLOW_META.map((m, i) => {
                     const isDone = done[m.n];
-                    const isActive = m.n === flowActiveStep;
-                    const chip = isDone
-                        ? 'bg-green-50 text-green-700 border-green-300'
-                        : (isActive ? 'bg-white text-brandText border-brandGreen shadow-sm' : 'bg-brandBg text-brandMuted border-brandBorder');
-                    const badge = (isDone || isActive) ? 'bg-brandGreen text-white' : 'bg-gray-200 text-brandMuted';
+                    const isActive = m.n === currentStep;
+                    const isLocked = m.n > 1 && !d.online;
+                    const chip = isLocked
+                        ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
+                        : (isDone
+                            ? 'bg-green-50 text-green-700 border-green-300'
+                            : (isActive ? 'bg-white text-brandText border-brandGreen shadow-sm' : 'bg-brandBg text-brandMuted border-brandBorder'));
+                    const badge = isLocked
+                        ? 'bg-gray-200 text-gray-400'
+                        : ((isDone || isActive) ? 'bg-brandGreen text-white' : 'bg-gray-200 text-brandMuted');
+                    const mark = isLocked ? '&#128274;' : (isDone ? '&#10003;' : m.n);
                     const arrow = i < FLOW_META.length - 1
                         ? '<span class="text-brandMuted/60 text-[10px] shrink-0">&#8594;</span>'
                         : '';
                     return `<button type="button" onclick="flowGo(${m.n})"
                         class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold whitespace-nowrap transition ${chip}">
-                        <span class="w-4 h-4 rounded-full grid place-items-center text-[9px] font-bold ${badge}">${isDone ? '&#10003;' : m.n}</span>
+                        <span class="w-4 h-4 rounded-full grid place-items-center text-[9px] font-bold ${badge}">${mark}</span>
                         ${m.label}
                     </button>${arrow}`;
                 }).join('');
@@ -1503,7 +1547,10 @@
                 let msg;
                 let cta;
                 const tempat = d.coco ? 'Toren' : 'Tandon';
-                if (!d.running) {
+                if (!d.online) {
+                    msg = 'Langkah 1 — Perangkat offline. Sambungkan alat dulu; langkah 2–4 masih terkunci.';
+                    cta = 'Buka Langkah 1';
+                } else if (!d.running) {
                     msg = 'Langkah 1 — Nyalakan alat dan pilih mode operasi dulu.';
                     cta = 'Buka Langkah 1';
                 } else if (d.mixing) {
@@ -1534,22 +1581,65 @@
                 if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
 
+            /**
+             * Pindah langkah wizard. Langkah 2–4 terkunci selama perangkat offline,
+             * karena tanpa data perangkat setelan tidak bisa diverifikasi.
+             */
             function flowGo(step) {
                 const d = flowData();
-                if (step === 1) {
-                    flowScrollTo(d.coco ? 'step-coco-alat' : 'step-hydro-alat');
-                } else if (step === 2) {
-                    window.dispatchEvent(new CustomEvent(d.coco ? 'flow-open-coco' : 'flow-open-auto'));
-                } else if (step === 3) {
-                    window.dispatchEvent(new CustomEvent('flow-open-param'));
-                    flowScrollTo(d.coco ? 'card-coco-nutrisi' : 'card-hydro-params');
-                } else {
-                    flowScrollTo(d.coco ? 'card-coco-mixing' : 'card-hydro-mixing');
+                if (step > 1 && !d.online) {
+                    showToast('Perangkat offline — sambungkan alat dulu sebelum mengisi langkah ini.', 'info');
+                    step = 1;
                 }
+                window.dispatchEvent(new CustomEvent('flow-step', { detail: { step } }));
                 renderControlFlow();
+
+                const target = step === 1 ? (d.coco ? 'step-coco-alat' : 'step-hydro-alat')
+                    : step === 2 ? (d.coco ? 'step-coco-tanaman' : 'step-hydro-tanaman')
+                    : step === 3 ? (d.coco ? 'card-coco-nutrisi' : 'card-hydro-params')
+                    : (d.coco ? 'card-coco-mixing' : 'card-hydro-mixing');
+                setTimeout(() => flowScrollTo(target), 80);
+            }
+
+            function flowPrev() {
+                const el = document.getElementById('active-step');
+                const cur = parseInt((el && el.value) || '1', 10) || 1;
+                flowGo(Math.max(1, cur - 1));
             }
 
             function flowGoActive() { flowGo(flowActiveStep); }
+
+            /** Simpan varietas tanaman hidroponik dari Langkah 2. */
+            async function saveHydroPlant() {
+                const sel = document.getElementById('hydro-plant-select');
+                if (!sel) return;
+                try {
+                    const data = await hydroPost(HYDRO.settingsUrl, { plant_type: sel.value });
+                    HYDRO.plant = (data.setting && data.setting.plant_type) || sel.value;
+                    const active = document.getElementById('hydro-plant-active');
+                    if (active) active.textContent = HYDRO.plants[HYDRO.plant]?.label ?? sel.value;
+                    renderControlFlow();
+                    showToast('Varietas tanaman tersimpan.', 'success');
+                } catch (e) {
+                    showToast(e.message, 'info');
+                }
+            }
+
+            /** Simpan varietas tanaman cocopeat dari Langkah 2. */
+            async function saveCocoPlant() {
+                const sel = document.getElementById('coco-plant-pick');
+                if (!sel) return;
+                try {
+                    const data = await hydroPost(COCOPEAT.settingsUrl, { plant_variety: sel.value });
+                    COCOPEAT.plant = (data.setting && data.setting.plant_variety) || sel.value;
+                    const active = document.getElementById('coco-plant-active');
+                    if (active) active.textContent = COCOPEAT.plants[COCOPEAT.plant]?.label ?? sel.value;
+                    renderControlFlow();
+                    showToast('Varietas tanaman tersimpan.', 'success');
+                } catch (e) {
+                    showToast(e.message, 'info');
+                }
+            }
 
             /** Klik tombol apa pun di kartu parameter = parameter sudah disentuh/disimpan. */
             function flowBindParamCards() {

@@ -492,16 +492,23 @@ class HydroponicTest extends TestCase
             ->assertJsonValidationErrors('schedule_start_time');
     }
 
-    public function test_control_page_has_media_sub_tabs(): void
+    public function test_control_page_has_step_wizard(): void
     {
         $this->actingAs(User::factory()->create())
             ->get(route('control'))
             ->assertOk()
-            ->assertSee('Kontrol Manual')
-            ->assertSee("hydroTab = 'manual'", false)
-            ->assertSee("cocoTab = 'manual'", false)
-            ->assertSee('hydroTab === \'manual\'', false)
-            ->assertSee('cocoTab === \'manual\'', false);
+            // Stepper 4 langkah menggantikan sub-tab Mode Otomatis / Kontrol Manual.
+            ->assertSee('flow-steps', false)
+            ->assertSee('Langkah 1', false)
+            ->assertSee('Irigasi Tetes Cocopeat')
+            ->assertSee('id="step-hydro-alat"', false)
+            ->assertSee('id="step-hydro-tanaman"', false)
+            ->assertSee('id="step-coco-alat"', false)
+            ->assertSee('id="step-coco-tanaman"', false)
+            // Isi tiap langkah memakai penanda step, bukan sub-tab.
+            ->assertSee('x-show="step === 1"', false)
+            ->assertSee('x-show="step === 3"', false)
+            ->assertSee('x-show="step === 4"', false);
     }
 
     public function test_control_page_has_hydroponic_schedule_editor(): void
